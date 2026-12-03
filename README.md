@@ -6,6 +6,7 @@
 
 ## Table of Contents
 
+* [Platform Screenshots](#platform-screenshots)
 1. [Core Platform Lifecycle](#1-core-platform-lifecycle)
 2. [Role Portals & Implemented Capabilities](#2-role-portals--implemented-capabilities)
 3. [AI Services Architecture (4 Advisory Pillars)](#3-ai-services-architecture-4-advisory-pillars)
@@ -40,6 +41,26 @@ SkillBridge aligns student learning and campus recruitment around four continuou
 | **Company / Recruiter** | `C01`–`C09` | Verified partner profile, job & internship authoring, applicant screening directory sorted by skill match, candidate dossiers, interview scheduling, and pipeline stage updates. |
 | **Academician / Faculty** | `A01`–`A08` | Advisee cohort monitoring, student progress & skill profiles, project milestone review/endorsement, industry collaboration EOIs, and mentoring feedback logs. |
 | **College Admin / TPO** | `AD01`–`AD08` | Executive institutional dashboard, user & partner company approval (`AD03`), opportunity governance (`AD04`), application ledger (`AD05`), **Human-in-the-Loop AI Question Drafting & Review Queue**, and institutional cohort analytics (`AD06`). |
+
+---
+
+## Platform Screenshots
+
+| Landing Page (`G01`) | Account Access Hub (`G02`) |
+|---|---|
+| ![SkillBridge Landing Page](docs/screenshots/01-landing-page.jpg) | ![Account Access Hub Login](docs/screenshots/02-login-hub.png) |
+
+| Student Dashboard (`S01`) | Diagnostic Results (`S06`) |
+|---|---|
+| ![Student Placement Readiness Dashboard](docs/screenshots/03-student-dashboard.jpg) | ![Diagnostic Assessment Results](docs/screenshots/04-assessment-results.jpg) |
+
+| AI Career Assistant (`S12`) | Company Recruiter Portal (`C01`) |
+|---|---|
+| ![Live Grounded Gemini AI Career Assistant](docs/screenshots/05-ai-career-assistant.png) | ![Company Recruitment Dashboard](docs/screenshots/06-company-dashboard.jpg) |
+
+| Academician Portal (`A01`) | College Admin / TPO Portal (`AD01`) |
+|---|---|
+| ![Academician Advisee Portal](docs/screenshots/07-academician-dashboard.jpg) | ![College Admin Governance Portal](docs/screenshots/08-admin-dashboard.jpg) |
 
 ---
 
