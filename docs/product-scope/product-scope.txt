@@ -1,0 +1,182 @@
+SkillBridge
+Final Product Requirements and Implementation Plan
+Version
+1.0
+Product
+Academia-Industry Collaboration and Intelligent Career Platform
+Scope
+One college with multiple departments; four user roles
+Purpose
+This document defines the agreed product scope for the SkillBridge college major project. It translates the identified student, industry, and academia gaps into user workflows, system requirements, boundaries, and a phased implementation plan. The team should use it as the shared reference for design, development, review, and demonstration.
+Product decision: Build for one college with multiple departments. The four roles are Student, Industry/Company, Academician, and College Admin. A separate Platform Admin is not part of this release.
+1. Product summary
+SkillBridge is a web-based Academia-Industry Collaboration Portal for one college with multiple departments. It helps students assess their skills, understand gaps against career roles, find learning resources, discover internships and jobs, apply, and track progress. Companies publish opportunities and review candidates. Academicians explore faculty development and industry collaboration. The College Admin manages users, approvals, learning and assessment content, analytics, and curriculum-alignment insights.
+Core journey: Assess -> Analyze -> Learn -> Match -> Apply -> Track.
+2. Problem and product goals
+Students often lack clear guidance about career requirements, their own skill gaps, and relevant opportunities. Companies can struggle to find candidates with suitable skills and manage recruitment efficiently. Academicians may have limited visibility into faculty programs and industry collaboration. Colleges need better insight into student skills, industry demand, and placement progress.
+Assess student skills and show strengths and gaps against selected roles.
+Recommend relevant learning resources and career opportunities.
+Support applications, candidate review, interviews, and status tracking.
+Connect academicians with faculty programs and industry collaboration.
+Give the college aggregate insights into skill demand, curriculum coverage, internships, and placement progress.
+Use AI for guidance and practice while keeping scores and decisions explainable.
+3. Scope boundaries
+Included in this release
+One college with multiple departments; four roles: Student, Industry/Company, Academician, College Admin.
+Responsive web application with role-based workflows.
+Skill assessment, skill profiles, learning recommendations, matching, applications, portfolio, documents, AI assistance, collaboration listings, dashboards, and in-app notifications.
+Seeded demo data and accounts for project presentation.
+Out of scope
+Separate Platform Admin role, multi-college tenancy, native mobile applications.
+AI-made hiring, rejection, or final selection decisions; custom ML model training.
+Payments, subscriptions, and full external LMS/ERP/job-board/certification integrations.
+Guaranteed placement outcomes, production-scale guarantees, or formal security certification.
+Automated curriculum updates from external labor-market feeds and detailed internship mentor evaluation.
+4. User roles and permissions
+Role
+Main capabilities
+Key restrictions
+Student
+Manage profile and goals; take assessments; see gaps/readiness; browse resources and opportunities; bookmark/apply/track; manage portfolio; use AI guidance and practice.
+Cannot access another student’s private data, alter official scores, or use company/admin functions.
+Industry / Company
+Maintain company profile; post opportunities; review own applicants and permitted portfolios; shortlist/reject; schedule interviews; update statuses; view own listing metrics.
+Cannot access other companies’ applicants, College Admin functions, or private documents without student consent.
+Academician
+Maintain academic profile; browse faculty internships, industrial training, FDPs, consultancy, research, guest lectures, workshops, mentorship, and live projects; express interest/apply and track responses.
+No College Admin access unless separately granted that role.
+College Admin
+Manage college users; approve companies/listings; manage skills, roles, questions, resources, departments and curriculum mappings; review AI question drafts; view reports and basic audit/system status.
+Admin account is provisioned through controlled setup; public registration cannot create admin accounts.
+5. Functional requirements
+5.1 Public site, accounts, and profiles
+Responsive landing page describing the problem, solution, user groups, and Assess-Analyze-Learn-Match-Apply-Track journey.
+Login, logout, registration, protected routes, and role-based navigation.
+Students and academicians are associated with the single college and a department; companies submit profiles for approval.
+Profiles include relevant education, interests, career goals, target roles, preferences, and privacy controls.
+5.2 Skills, assessments, and readiness
+College Admin manages skills, career roles, role requirements, and an MCQ question bank tagged by skill, role, and difficulty.
+Students take published assessments; attempts and answers are stored; scores are automatically calculated from an answer key using deterministic rules.
+Results show skill-wise scores, strengths, gaps, and assessment history. Formal assessment is MCQ-based; AI does not grade formal scores.
+Placement-readiness indicator uses a documented deterministic formula and explains its inputs. It is an advisory measure, not a hiring guarantee.
+AI-generated question drafts require College Admin review and approval before publication.
+5.3 Learning recommendations and AI
+College Admin maintains a learning catalogue tagged by skill, role, level, and resource type.
+Recommend actual catalogue resources based on skill gaps and explain why they are relevant.
+AI provides skill-gap explanations and learning-roadmap ordering. The AI career assistant provides conversational guidance using permitted profile context and real platform data.
+The AI resume analyzer reviews resume content against a selected opportunity and provides feedback. AI generates role-based interview questions, supports interview practice, and gives coaching feedback on practice answers.
+AI can generate practice assessment questions, but drafts require admin review before publication. Formal assessments remain MCQ-scored by deterministic rules.
+AI labels generated content. Personal context or resume text is sent only with student consent and only as needed. Missing keys/provider failures produce honest error/setup states; demo answers are labelled.
+5.4 Opportunities, matching, and applications
+Companies can post internships, entry-level jobs, apprenticeships, projects, training programs, workshops, and mentorships with skills, eligibility, dates, deadlines, location/work mode, and openings.
+College Admin approves company profiles and listings before they appear to students.
+Students search/filter published listings, view details, bookmark opportunities, and apply before the deadline. Closed, unpublished, or expired listings cannot accept applications; duplicate applications are prevented.
+Matching is deterministic and documented, using required skills, proficiency, eligibility, and relevant preferences. Display score/indicator, matching skills, gaps, and eligibility issues; it is guidance, not a selection decision.
+Application statuses: Applied, Under Review, Shortlisted, Interview, Rejected, Selected. Keep status history, authorized actor, and timestamp. Students can track status and withdraw where allowed.
+5.5 Company recruitment workflow
+Companies create/edit/manage listings, review matched candidates and applicants for their own listings, view permitted profile/portfolio information, and add internal notes where implemented.
+Companies can shortlist/reject, schedule interviews, update recruitment stages, and receive relevant in-app notifications.
+Company dashboards show basic metrics only for their own listings and applicants.
+5.6 Academician and collaboration workflow
+Support faculty internships, industrial training, FDPs, consultancy, research, guest lectures, workshops, mentorship, and live projects.
+Academicians search/view and register interest or apply; companies review responses and update status.
+5.7 Portfolio and documents
+Students maintain projects, certificates, achievements, internships, and skills; distinguish self-reported and verified items and record verification source/date.
+Use Cloudinary for resumes, certificates, and internship documents when configured; PostgreSQL stores metadata and Cloudinary identifiers, not file bytes.
+Restrict file type/size, use private/authenticated access, enforce owner/role checks, and require consent before sharing private documents with a company.
+If Cloudinary is not configured, show an honest setup/error state and never report a failed upload as successful.
+5.8 College Admin analytics, curriculum alignment, and monitoring
+Aggregate dashboard covers registration, assessment participation, common skill gaps, readiness distribution, opportunities, industry skill demand from portal listings, applications, internships, placements where recorded, and collaboration.
+Admin maps college courses/subjects to skills; compare curriculum mappings with listed industry requirements and student gaps. Present findings as review indicators, not automatic curriculum decisions.
+Provide useful empty states and CSV export for selected reports where practical. Use stored data; do not fabricate metrics. Respect privacy and department/institution access.
+Provide basic activity/audit views for approvals, question-bank administration, and application status changes, plus basic integration/system status where available. This is not production observability.
+5.9 Notifications
+In-app notifications for approvals/rejections, application status changes, interview updates, relevant opportunity/program updates, and important account/assessment updates.
+Notifications are visible only to their intended recipients. Email is optional and not required for this release.
+6. Business rules and data boundaries
+One college with multiple departments; students and academicians are associated with that college.
+College Admin is provisioned through controlled setup, not public self-registration.
+Company profiles and listings require admin approval before student visibility.
+Only the owning company may review/manage applicants to its listing.
+Students apply only to eligible, published, open opportunities before deadlines, and cannot submit duplicates.
+Private documents are shared only with student consent.
+Assessment, match, and readiness results follow documented deterministic rules; AI cannot make final hiring or official scoring decisions.
+Archiving content must preserve historical assessment and application records.
+7. Non-functional requirements
+Responsive desktop, tablet, and mobile layouts; consistent accessible visual design, keyboard navigation, focus states, labels, and sufficient contrast.
+Loading, empty, success, validation, and error states; visible controls must work or clearly explain why unavailable.
+Hash passwords; keep database/JWT/Cloudinary/AI secrets on the backend; validate inputs; enforce authorization and record ownership on every protected API operation.
+Do not expose password hashes, secrets, or private document URLs. Maintain audit records for important approvals and recruitment changes.
+Organize frontend, backend, database, AI, and storage code for maintainability; provide migrations, seeds, and graceful external-service failure handling.
+8. Suggested technical architecture
+Recommended stack: React + TypeScript + Vite + Tailwind CSS; Node.js + Express + TypeScript; PostgreSQL with Prisma migrations; JWT authentication and bcrypt; configurable LLM API called only by the backend; Cloudinary for private documents; Zod or equivalent input validation. If the team selects an equivalent technology, record the decision and update setup documentation.
+9. Core data entities
+Users, role profiles, college, departments, courses/subjects.
+Company profiles and academician profiles.
+Skills, career roles, role-skill requirements, curriculum-to-skill mappings.
+Assessment questions, attempts, answers, and skill scores.
+Learning resources and skill-resource mappings.
+Opportunities, required skills, applications, status history, interviews.
+Portfolio items, documents, academic/collaboration programs, expressions of interest.
+Notifications, approvals, and audit records.
+The schema may be refined during implementation, but it must preserve ownership, role permissions, history, and the single-college boundary.
+10. End-to-end acceptance scenario
+Student signs in, completes profile, and selects a target role.
+Student takes a published MCQ assessment and receives skill-wise scores.
+System shows role-related skill gaps and the documented placement-readiness indicator.
+AI explains gaps and suggests a roadmap using resources in the catalogue.
+Student finds an opportunity and sees an explainable match.
+Student consents to share required information and applies.
+Company reviews permitted profile/portfolio information, shortlists the applicant, and schedules an interview.
+Student receives an in-app notification and sees application status/history.
+College Admin sees aggregate assessment, skill-gap, demand, curriculum alignment, opportunity, and placement/application data.
+Academician finds an FDP or collaboration program and registers interest.
+College Admin reviews approval/activity history and basic system status.
+11. Implementation roadmap
+Build in demonstrable releases. Each phase must leave the application runnable, connect implemented features to their real data source, and resolve its acceptance criteria before the next phase begins.
+Phase
+Build
+Exit milestone
+0. Discovery and design
+Confirm screen inventory, user journeys, permissions, data model, formulas, and visual system.
+Approved backlog and architecture decisions; no coding assumptions left hidden.
+1. Foundation
+Repository structure, landing page, responsive layout, PostgreSQL/Prisma, migrations, seeds, authentication, roles, and account approval basics.
+Each role can sign in and is restricted to permitted routes and API operations.
+2. Student skill journey
+Profiles, skill/role catalogue, question bank, MCQ assessment, scoring, skill gaps, readiness formula, learning catalogue.
+Student completes assessment and sees reproducible results and relevant resources.
+3. Opportunities and recruitment
+Company onboarding/approval, listings, search, matching, applications, status history, candidate review, interview scheduling, notifications.
+Student applies; company reviews/updates; student sees the new status.
+4. College and academia
+Academician programs, collaboration listings, admin approvals, dashboards, curriculum-to-skill mapping, analytics, CSV reports, audit/activity view.
+Admin sees aggregate trends; academician can find and register interest in programs.
+5. Portfolio and documents
+Student portfolio verification metadata, Cloudinary upload/access, document sharing consent and ownership checks.
+Private document access works only for authorized users and with required consent.
+6. AI assistance
+Skill-gap explanation, learning roadmap, career assistant, resume feedback, interview practice, admin-reviewed question drafting.
+AI features use real platform context when configured and show honest error/demo states otherwise.
+7. Stabilization and handover
+Responsive/accessibility review, authorization review, error states, seed demo flow, build/type checks, README and demo guide.
+Acceptance scenario completes end to end; known limitations and setup steps are documented.
+Use Git branches and pull requests for features. Track work as Backlog, In Progress, Review, and Done. Review the working app after each phase rather than waiting until all screens are built.
+12. Definition of done
+Four roles have working, permission-checked workflows and responsive pages.
+The acceptance scenario can be completed using seeded data.
+Core data persists in PostgreSQL; migrations and setup instructions are available.
+Company/listing approvals and document-consent rules are enforced.
+Assessment, matching, and readiness calculations are deterministic and documented.
+AI and Cloudinary work when configured and show honest setup/failure states otherwise.
+In-app notifications and basic admin activity/status views work.
+Available build/type checks pass; known limitations are documented.
+README covers environment variables, migrations, seeds, demo accounts, AI setup, Cloudinary setup, and run commands.
+13. Project deliverables
+Source code in a shared Git repository.
+Database schema, migrations, and seeded demo accounts/data.
+.env.example with variable names only and no real secrets.
+README with install/run/configuration instructions.
+Screen inventory, key user flows, and API/data model documentation.
+Matching and placement-readiness formula documentation.
+End-to-end demo guide, implemented-feature summary, known limitations, and future extensions.

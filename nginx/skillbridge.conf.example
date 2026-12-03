@@ -1,0 +1,44 @@
+# SkillBridge Production Single-Instance Nginx Reverse Proxy Template
+# Copy to /etc/nginx/sites-available/skillbridge.conf and adjust server_name & root paths.
+
+limit_req_zone $binary_remote_addr zone=api_limit:10m rate=30r/s;
+
+server {
+    listen 80;
+    server_name skillbridge.example.edu;
+
+    # Enforce HTTPS in production (certbot / Let's Encrypt)
+    # return 301 https://$host$request_uri;
+
+    root /var/www/skillbridge/client/dist;
+    index index.html;
+
+    gzip on;
+    gzip_types text/plain text/css application/json application/javascript text/xml application/xml text/javascript;
+    gzip_min_length 1024;
+
+    # Backend Modular Monolith API
+    location /api/v1/ {
+        limit_req zone=api_limit burst=40 nodelay;
+        proxy_pass http://127.0.0.1:5000;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_cache_bypass $http_upgrade;
+    }
+
+    # React SPA Fallback
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Long-term asset caching
+    location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff2?)$ {
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+    }
+}

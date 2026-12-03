@@ -1,0 +1,830 @@
+// SkillBridge Relational Schema Specification
+// Designed for PostgreSQL 15+ via Prisma ORM
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ----------------------------------------------------
+// 1. Institutional Core
+// ----------------------------------------------------
+
+model College {
+  id                    String                 @id @default(uuid())
+  name                  String
+  code                  String                 @unique
+  domain                String
+  logoUrl               String?
+  address               String?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+
+  departments           Department[]
+  users                 User[]
+  opportunities         Opportunity[]
+  collaborationPrograms CollaborationProgram[]
+  auditLogs             AuditLog[]
+  assessments           Assessment[]
+}
+
+model Department {
+  id                  String               @id @default(uuid())
+  collegeId           String
+  name                String
+  code                String
+  hodName             String?
+  createdAt           DateTime             @default(now())
+
+  college             College              @relation(fields: [collegeId], references: [id], onDelete: Cascade)
+  courses             Course[]
+  studentProfiles     StudentProfile[]
+  academicianProfiles AcademicianProfile[]
+  careerRoles         CareerRole[]
+
+  @@unique([collegeId, code])
+}
+
+model Course {
+  id              String                @id @default(uuid())
+  departmentId    String
+  code            String
+  name            String
+  semester        Int
+  credits         Int
+  syllabusSummary String?
+  createdAt       DateTime              @default(now())
+
+  department      Department            @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  skillMappings   CourseSkillMapping[]
+
+  @@unique([departmentId, code])
+}
+
+// ----------------------------------------------------
+// 2. Identity & Access Management
+// ----------------------------------------------------
+
+enum UserRole {
+  STUDENT
+  COMPANY
+  ACADEMICIAN
+  COLLEGE_ADMIN
+}
+
+enum UserStatus {
+  PENDING_APPROVAL
+  ACTIVE
+  SUSPENDED
+}
+
+model User {
+  id                     String                  @id @default(uuid())
+  collegeId              String
+  email                  String                  @unique
+  passwordHash           String
+  role                   UserRole
+  isEmailVerified        Boolean                 @default(false)
+  status                 UserStatus              @default(ACTIVE)
+  lastLoginAt            DateTime?
+  createdAt              DateTime                @default(now())
+  updatedAt              DateTime                @updatedAt
+
+  college                College                 @relation(fields: [collegeId], references: [id])
+  studentProfile         StudentProfile?
+  companyProfile         CompanyProfile?
+  academicianProfile     AcademicianProfile?
+  collegeAdminProfile    CollegeAdminProfile?
+
+  refreshTokens          RefreshToken[]
+  emailTokens            EmailVerificationToken[]
+  resetTokens            PasswordResetToken[]
+  notifications          InAppNotification[]
+  auditLogs              AuditLog[]
+}
+
+model EmailVerificationToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model RefreshToken {
+  id                  String   @id @default(uuid())
+  userId              String
+  familyId            String   // Groups tokens belonging to single session family
+  tokenHash           String   @unique
+  replacedByTokenHash String?
+  expiresAt           DateTime
+  revoked             Boolean  @default(false)
+  createdAt           DateTime @default(now())
+
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+}
+
+model PasswordResetToken {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id         String   @id @default(uuid())
+  collegeId  String
+  actorId    String
+  action     String
+  targetType String
+  targetId   String
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+
+  college    College  @relation(fields: [collegeId], references: [id])
+  actor      User     @relation(fields: [actorId], references: [id])
+
+  @@index([createdAt(sort: Desc)])
+}
+
+// ----------------------------------------------------
+// 3. User Role Profiles
+// ----------------------------------------------------
+
+model StudentProfile {
+  id                 String                     @id @default(uuid())
+  userId             String                     @unique
+  departmentId       String
+  studentId          String                     // University Roll / Enrolment No
+  fullName           String
+  batchYear          Int
+  cgpa               Float?
+  bio                String?
+  targetRoleId       String?
+  readinessScore     Float                      @default(0.0)
+  isProfileComplete  Boolean                    @default(false)
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+
+  user               User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department         Department                 @relation(fields: [departmentId], references: [id])
+  targetRole         CareerRole?                @relation(fields: [targetRoleId], references: [id])
+
+  selfReportedSkills StudentSelfReportedSkill[]
+  skillScores        StudentSkillScore[]
+  assessmentAttempts AssessmentAttempt[]
+  learningProgress   StudentLearningProgress[]
+  applications       Application[]
+  bookmarks          OpportunityBookmark[]
+  portfolioItems     PortfolioItem[]
+  documents          Document[]
+  adviseeOf          AdviseeAssignment[]
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model CompanyProfile {
+  id                    String                 @id @default(uuid())
+  userId                String                 @unique
+  companyName           String
+  industrySector        String
+  websiteUrl            String
+  recruiterName         String
+  recruiterPhone        String?
+  headquarters          String
+  verificationStatus    VerificationStatus     @default(PENDING)
+  verifiedById          String?
+  verificationNotes     String?
+  verifiedAt            DateTime?
+  createdAt             DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+
+  user                  User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opportunities         Opportunity[]
+  collaborationPrograms CollaborationProgram[]
+}
+
+model AcademicianProfile {
+  id                     String                 @id @default(uuid())
+  userId                 String                 @unique
+  departmentId           String
+  employeeId             String
+  fullName               String
+  designation            String
+  qualification          String?
+  researchInterests      String[]
+  collaborationInterests String[]
+  createdAt              DateTime               @default(now())
+  updatedAt              DateTime               @updatedAt
+
+  user                   User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  department             Department             @relation(fields: [departmentId], references: [id])
+  advisees               AdviseeAssignment[]
+  expressionsOfInterest  ExpressionOfInterest[]
+}
+
+model AdviseeAssignment {
+  id            String             @id @default(uuid())
+  academicianId String
+  studentId     String
+  assignedById  String
+  academicYear  Int
+  assignedAt    DateTime           @default(now())
+
+  academician   AcademicianProfile @relation(fields: [academicianId], references: [id], onDelete: Cascade)
+  student       StudentProfile     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([academicianId, studentId])
+}
+
+model CollegeAdminProfile {
+  id          String   @id @default(uuid())
+  userId      String   @unique
+  fullName    String
+  designation String
+  officePhone String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ----------------------------------------------------
+// 4. Skills Taxonomy & Curriculum
+// ----------------------------------------------------
+
+model SkillCategory {
+  id     String  @id @default(uuid())
+  name   String  @unique
+  skills Skill[]
+}
+
+model Skill {
+  id                   String                     @id @default(uuid())
+  categoryId           String
+  name                 String                     @unique
+  description          String?
+
+  category             SkillCategory              @relation(fields: [categoryId], references: [id])
+  roleRequirements     RoleSkillRequirement[]
+  courseMappings       CourseSkillMapping[]
+  questions            QuestionBank[]
+  studentScores        StudentSkillScore[]
+  selfReportedBy       StudentSelfReportedSkill[]
+  resourceMappings     ResourceSkillMapping[]
+  opportunitySkills    OpportunityRequiredSkill[]
+  attemptSkillScores   AttemptSkillScore[]
+}
+
+enum ProficiencyLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+model StudentSelfReportedSkill {
+  id               String           @id @default(uuid())
+  studentId        String
+  skillId          String
+  proficiencyLevel ProficiencyLevel @default(BEGINNER)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  student          StudentProfile   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  skill            Skill            @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, skillId])
+}
+
+model CareerRole {
+  id           String                 @id @default(uuid())
+  title        String                 @unique
+  description  String
+  departmentId String?
+
+  department   Department?            @relation(fields: [departmentId], references: [id])
+  requirements RoleSkillRequirement[]
+  students     StudentProfile[]
+  assessments  Assessment[]
+}
+
+model RoleSkillRequirement {
+  id             String     @id @default(uuid())
+  careerRoleId   String
+  skillId        String
+  weight         Float      @default(1.0)
+  isRequired     Boolean    @default(true)
+  benchmarkScore Float
+
+  careerRole     CareerRole @relation(fields: [careerRoleId], references: [id], onDelete: Cascade)
+  skill          Skill      @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([careerRoleId, skillId])
+}
+
+enum CoverageLevel {
+  INTRODUCTORY
+  INTERMEDIATE
+  ADVANCED
+}
+
+model CourseSkillMapping {
+  id            String        @id @default(uuid())
+  courseId      String
+  skillId       String
+  coverageLevel CoverageLevel
+
+  course        Course        @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  skill         Skill         @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([courseId, skillId])
+}
+
+// ----------------------------------------------------
+// 5. Assessments & Deterministic Scoring
+// ----------------------------------------------------
+
+enum AssessmentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+model Assessment {
+  id              String              @id @default(uuid())
+  collegeId       String
+  title           String
+  durationMinutes Int
+  totalQuestions  Int
+  status          AssessmentStatus    @default(DRAFT)
+  careerRoleId    String?
+
+  college         College             @relation(fields: [collegeId], references: [id])
+  careerRole      CareerRole?         @relation(fields: [careerRoleId], references: [id])
+  questions       QuestionBank[]
+  attempts        AssessmentAttempt[]
+}
+
+enum QuestionStatus {
+  DRAFT_PENDING_REVIEW
+  APPROVED
+  ARCHIVED
+}
+
+model QuestionBank {
+  id              String             @id @default(uuid())
+  assessmentId    String?
+  skillId         String
+  questionText    String
+  options         Json               // Array of { id: "A", text: "..." }
+  correctOptionId String
+  explanation     String?
+  difficulty      ProficiencyLevel   @default(BEGINNER)
+  status          QuestionStatus     @default(DRAFT_PENDING_REVIEW)
+  isAiGenerated   Boolean            @default(false)
+  reviewedById    String?
+  createdAt       DateTime           @default(now())
+
+  assessment      Assessment?        @relation(fields: [assessmentId], references: [id])
+  skill           Skill              @relation(fields: [skillId], references: [id], onDelete: Restrict)
+  responses       QuestionResponse[]
+}
+
+enum AttemptStatus {
+  IN_PROGRESS
+  SUBMITTED
+  EXPIRED
+}
+
+model AssessmentAttempt {
+  id           String              @id @default(uuid())
+  studentId    String
+  assessmentId String
+  startedAt    DateTime            @default(now())
+  completedAt  DateTime?
+  totalScore   Float?
+  status       AttemptStatus       @default(IN_PROGRESS)
+
+  student      StudentProfile      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  assessment   Assessment          @relation(fields: [assessmentId], references: [id])
+  responses    QuestionResponse[]
+  skillScores  AttemptSkillScore[]
+}
+
+model AttemptSkillScore {
+  id              String            @id @default(uuid())
+  attemptId       String
+  skillId         String
+  questionsCount  Int
+  correctCount    Int
+  scorePercentage Float
+  createdAt       DateTime          @default(now())
+
+  attempt         AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  skill           Skill             @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, skillId])
+}
+
+model QuestionResponse {
+  id               String            @id @default(uuid())
+  attemptId        String
+  questionId       String
+  selectedOptionId String?
+  isCorrect        Boolean
+  timeSpentSeconds Int?
+
+  attempt          AssessmentAttempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question         QuestionBank      @relation(fields: [questionId], references: [id])
+
+  @@unique([attemptId, questionId])
+}
+
+model StudentSkillScore {
+  id             String         @id @default(uuid())
+  studentId      String
+  skillId        String
+  score          Float          // Deterministic percentage: 0-100%
+  lastAssessedAt DateTime       @default(now())
+
+  student        StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  skill          Skill          @relation(fields: [skillId], references: [id])
+
+  @@unique([studentId, skillId])
+}
+
+// ----------------------------------------------------
+// 6. Learning Catalogue & Roadmaps
+// ----------------------------------------------------
+
+enum ResourceType {
+  VIDEO
+  ARTICLE
+  DOCUMENTATION
+  COURSE
+}
+
+model LearningResource {
+  id             String                    @id @default(uuid())
+  title          String
+  description    String?
+  url            String
+  provider       String
+  type           ResourceType
+  difficulty     ProficiencyLevel
+  estimatedHours Float?
+  isActive       Boolean                   @default(true)
+  createdAt      DateTime                  @default(now())
+
+  skillMappings  ResourceSkillMapping[]
+  progress       StudentLearningProgress[]
+}
+
+model ResourceSkillMapping {
+  id         String           @id @default(uuid())
+  resourceId String
+  skillId    String
+
+  resource   LearningResource @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  skill      Skill            @relation(fields: [skillId], references: [id], onDelete: Cascade)
+
+  @@unique([resourceId, skillId])
+}
+
+enum LearningStatus {
+  NOT_STARTED
+  IN_PROGRESS
+  COMPLETED
+}
+
+model StudentLearningProgress {
+  id          String           @id @default(uuid())
+  studentId   String
+  resourceId  String
+  status      LearningStatus   @default(NOT_STARTED)
+  completedAt DateTime?
+
+  student     StudentProfile   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  resource    LearningResource @relation(fields: [resourceId], references: [id])
+
+  @@unique([studentId, resourceId])
+}
+
+// ----------------------------------------------------
+// 7. Opportunities & Recruitment Lifecycle
+// ----------------------------------------------------
+
+enum OpportunityType {
+  INTERNSHIP
+  FULL_TIME_JOB
+  APPRENTICESHIP
+  LIVE_PROJECT
+  WORKSHOP
+}
+
+enum WorkMode {
+  ON_SITE
+  REMOTE
+  HYBRID
+}
+
+enum OpportunityStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  CLOSED
+  ARCHIVED
+}
+
+model Opportunity {
+  id                 String                     @id @default(uuid())
+  collegeId          String
+  companyId          String
+  title              String
+  type               OpportunityType
+  description        String
+  responsibilities   String
+  eligibilityCriteria String?
+  minCgpa            Float?
+  allowedDepartments String[]
+  targetBatchYears   Int[]
+  openings           Int                        @default(1)
+  stipendSalary      String?
+  location           String
+  workMode           WorkMode
+  deadline           DateTime
+  status             OpportunityStatus          @default(DRAFT)
+  approvedById       String?
+  approvalNotes      String?
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+
+  college            College                    @relation(fields: [collegeId], references: [id])
+  company            CompanyProfile             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  requiredSkills     OpportunityRequiredSkill[]
+  applications       Application[]
+  bookmarks          OpportunityBookmark[]
+}
+
+model OpportunityRequiredSkill {
+  id             String      @id @default(uuid())
+  opportunityId  String
+  skillId        String
+  minProficiency Float
+  isRequired     Boolean     @default(true)
+
+  opportunity    Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  skill          Skill       @relation(fields: [skillId], references: [id])
+
+  @@unique([opportunityId, skillId])
+}
+
+enum ApplicationStatus {
+  APPLIED
+  UNDER_REVIEW
+  SHORTLISTED
+  INTERVIEW
+  REJECTED
+  SELECTED
+  WITHDRAWN
+}
+
+model Application {
+  id                     String                     @id @default(uuid())
+  opportunityId          String
+  studentId              String
+  status                 ApplicationStatus          @default(APPLIED)
+  matchScore             Float
+  profileConsentGranted  Boolean
+  disclosedProfileFields String[]
+  consentTextVersion     String
+  consentGrantedAt       DateTime                   @default(now())
+  recruiterNotes         String?
+  createdAt              DateTime                   @default(now())
+  updatedAt              DateTime                   @updatedAt
+
+  opportunity            Opportunity                @relation(fields: [opportunityId], references: [id], onDelete: Restrict)
+  student                StudentProfile             @relation(fields: [studentId], references: [id], onDelete: Restrict)
+  statusHistory          ApplicationStatusHistory[]
+  interviews             InterviewSchedule[]
+  documentGrants         DocumentConsentGrant[]
+
+  @@unique([opportunityId, studentId])
+}
+
+model ApplicationStatusHistory {
+  id            String      @id @default(uuid())
+  applicationId String
+  actorId       String
+  fromStatus    String?
+  toStatus      String
+  remarks       String?
+  createdAt     DateTime    @default(now())
+
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+enum InterviewMode {
+  ONLINE_MEET
+  ON_CAMPUS
+}
+
+enum InterviewOutcome {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+model InterviewSchedule {
+  id              String           @id @default(uuid())
+  applicationId   String
+  scheduledById   String
+  scheduledAt     DateTime
+  durationMinutes Int              @default(30)
+  mode            InterviewMode
+  meetingUrl      String?
+  instructions    String?
+  outcome         InterviewOutcome @default(SCHEDULED)
+  createdAt       DateTime         @default(now())
+
+  application     Application      @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+}
+
+model OpportunityBookmark {
+  id            String         @id @default(uuid())
+  studentId     String
+  opportunityId String
+  createdAt     DateTime       @default(now())
+
+  student       StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  opportunity   Opportunity    @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, opportunityId])
+}
+
+// ----------------------------------------------------
+// 8. Faculty-Industry Collaboration
+// ----------------------------------------------------
+
+enum CollaborationType {
+  FACULTY_INTERNSHIP
+  INDUSTRIAL_TRAINING
+  FDP
+  CONSULTANCY
+  JOINT_RESEARCH
+  GUEST_LECTURE
+  WORKSHOP
+}
+
+enum CollaborationStatus {
+  PENDING_APPROVAL
+  APPROVED
+  CLOSED
+}
+
+model CollaborationProgram {
+  id                    String                 @id @default(uuid())
+  collegeId             String
+  companyId             String
+  title                 String
+  type                  CollaborationType
+  description           String
+  prerequisites         String?
+  durationWeeks         Int?
+  status                CollaborationStatus    @default(PENDING_APPROVAL)
+  createdAt             DateTime               @default(now())
+
+  college               College                @relation(fields: [collegeId], references: [id])
+  company               CompanyProfile         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  expressionsOfInterest ExpressionOfInterest[]
+}
+
+enum EoiStatus {
+  SUBMITTED
+  ACCEPTED
+  REJECTED
+}
+
+model ExpressionOfInterest {
+  id            String               @id @default(uuid())
+  programId     String
+  academicianId String
+  statement     String
+  status        EoiStatus            @default(SUBMITTED)
+  createdAt     DateTime             @default(now())
+
+  program       CollaborationProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
+  academician   AcademicianProfile   @relation(fields: [academicianId], references: [id], onDelete: Cascade)
+
+  @@unique([programId, academicianId])
+}
+
+// ----------------------------------------------------
+// 9. Portfolio, Documents & In-App Alerts
+// ----------------------------------------------------
+
+enum PortfolioCategory {
+  ACADEMIC_PROJECT
+  INTERNSHIP
+  CERTIFICATION
+  HACKATHON
+  PUBLICATION
+}
+
+model PortfolioItem {
+  id          String            @id @default(uuid())
+  studentId   String
+  title       String
+  category    PortfolioCategory
+  description String
+  projectUrl  String?
+  isVerified  Boolean           @default(false)
+  verifiedBy  String?
+  verifiedAt  DateTime?
+  createdAt   DateTime          @default(now())
+
+  student     StudentProfile    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+}
+
+enum DocumentType {
+  RESUME
+  CERTIFICATE
+  TRANSCRIPT
+  PROJECT_REPORT
+}
+
+model Document {
+  id                 String                 @id @default(uuid())
+  studentId          String
+  documentType       DocumentType
+  title              String
+  cloudinaryPublicId String                 @unique
+  fileFormat         String
+  fileSizeBytes      Int
+  isPrivate          Boolean                @default(true)
+  createdAt          DateTime               @default(now())
+
+  student            StudentProfile         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  consentGrants      DocumentConsentGrant[]
+}
+
+enum ConsentGrantStatus {
+  ACTIVE
+  REVOKED
+  EXPIRED
+}
+
+model DocumentConsentGrant {
+  id            String             @id @default(uuid())
+  applicationId String
+  documentId    String
+  status        ConsentGrantStatus @default(ACTIVE)
+  grantedAt     DateTime           @default(now())
+  revokedAt     DateTime?
+  expiresAt     DateTime?
+
+  application   Application        @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  document      Document           @relation(fields: [documentId], references: [id], onDelete: Restrict)
+
+  @@unique([applicationId, documentId])
+}
+
+enum NotificationType {
+  APPLICATION_UPDATE
+  INTERVIEW_SCHEDULED
+  LISTING_APPROVED
+  ASSESSMENT_REMINDER
+  SYSTEM
+}
+
+model InAppNotification {
+  id        String           @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  type      NotificationType
+  link      String?
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
