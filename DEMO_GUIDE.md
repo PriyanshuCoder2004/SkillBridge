@@ -18,24 +18,23 @@ This guide provides step-by-step instructions to demonstrate all four SkillBridg
 
 ---
 
-## 2. Verified Seeded Accounts
+## 2. Portal Access Roles
 
-| Portal | Email | Password |
+Register new role accounts via `/register` (Student, Company, or Academician) or sign in at `/login` using provisioned institutional credentials:
+
+| Portal | Route | Onboarding Flow |
 |---|---|---|
-| **Student** | `shikhaa.nagar@apex.edu` | `Student@2026!` |
-| **Student (Alt)** | `aarav.patel@apex.edu` | `Student@2026!` |
-| **Company (InnoTech)** | `priya.nair@innotech.io` | `Recruiter@2026!` |
-| **Company (DataScale)** | `sarah.jenkins@datascalesystems.io` | `Recruiter@2026!` |
-| **Academician (Faculty)** | `r.chandra@niet.edu` | `Faculty@2026!` |
-| **Academician (Alt)** | `priyanshu@gmail.com` | `Priyanshu@2004` |
-| **College Admin (TPO)** | `admin@niet.edu` | `Admin@SkillBridge2026!` |
+| **Student** | `/student/dashboard` | Self-registration via `/register/student` + 6-digit email OTP verification |
+| **Company (Recruiter)** | `/company/dashboard` | Corporate registration via `/register/company` + email verification & Admin approval |
+| **Academician (Faculty)** | `/academician/dashboard` | Faculty registration via `/register/academician` |
+| **College Admin (TPO)** | `/admin/dashboard` | Provisioned internally by the institution |
 
 ---
 
 ## 3. Complete 10-Step End-to-End Demo Walkthrough
 
 1. **Public Gateway & Sign-In (`G01` / `G02`):**
-   * On the Landing Page Account Access Hub (or `/login`), select **Student** and sign in as `shikhaa.nagar@apex.edu`.
+   * On `/register/student` or `/login`, create or sign in with a Student account.
 2. **Student Dashboard (`S01`):**
    * Review **Placement Readiness Index**, **Active Skill Gaps**, **Take Skill Assessment** quick card, and **Diagnostic Assessment Activity** ledger.
 3. **Diagnostic Skill Assessment (`S04` → `S05` → `S06`):**
@@ -51,13 +50,13 @@ This guide provides step-by-step instructions to demonstrate all four SkillBridg
 6. **Student Opportunity Discovery & Consent-Controlled Application (`S08`–`S11`):**
    * Open `/student/opportunities`, inspect skill-fit indicators on an approved role, grant disclosure consent in `S10`, and submit an application. Track status in `/student/applications`.
 7. **Recruiter Screening & Interview Scheduling (`C01`–`C09`):**
-   * Sign out and sign in as **Company** (`sarah.jenkins@datascalesystems.io` / `Recruiter@2026!`).
+   * Sign out and sign in as an approved **Company** recruiter account.
    * Review company postings, open applicants sorted by match score, inspect candidate skill dossier (`C07`), shortlist, and schedule an interview (`C08`).
 8. **Faculty / Academician Oversight (`A01`–`A08`):**
-   * Sign in as **Faculty** (`r.chandra@niet.edu` / `Faculty@2026!`).
+   * Sign in with a **Faculty / Academician** account.
    * Monitor advisee readiness cohorts (`A03`), review and endorse student project milestones (`A05`), and record mentoring feedback (`A08`).
 9. **College Admin Governance & AI Question Drafting (`AD01`–`AD06`):**
-   * Sign in as **Admin** (`admin@niet.edu` / `Admin@SkillBridge2026!`).
+   * Sign in as the provisioned **College Admin (TPO)** account.
    * Click **AI Question Drafter** (`/admin/applications?view=ai_question_drafter`).
    * Select a skill (e.g., *Docker & Containerization* or *Data Structures & Algorithms*), draft an AI MCQ (`DRAFT_PENDING_REVIEW`), review/edit it, and click **Approve & Publish**.
    * Observe the target assessment's `totalQuestions` count increment immediately in both the Admin matrix and Student Assessment Intro (`S04`).

@@ -271,7 +271,7 @@ Phase 6: Approved Basic AI Career Guidance & Admin Question Drafting [PLANNED] (
     - Daily logical backups via `pg_dump` with a 30-day retention policy; WAL archiving for PITR in production deployments.
     - **Observable Restore-Verification Criterion**: Execute a documented test restore script (`scripts/test-restore.sh`) restoring a logical snapshot into an isolated verification database; automated test script verifies table counts, foreign keys, and record integrity match the source snapshot exactly.
   - Complete database seed script (`prisma/seed.ts`) populating a realistic college environment.
-  - Comprehensive `README.md` and `DEMO_GUIDE.md` detailing setup, environment variables, demo account credentials, and step-by-step walkthroughs.
+  - Comprehensive `README.md` and `DEMO_GUIDE.md` detailing setup, environment variables, and step-by-step walkthroughs.
 - **Observable Exit Criteria**:
   - **Clean Build**: Both frontend and backend compile cleanly (`npm run build` exits with code 0 and zero TypeScript compiler warnings or errors).
   - **Automated Test Suite Success**: All committed CI checks pass (unit tests, integration tests, linting, type-checking); tests cover auth guards, scoring, matching, and consent validation.

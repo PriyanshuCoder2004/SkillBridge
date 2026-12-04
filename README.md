@@ -15,10 +15,9 @@
 6. [Prerequisites](#6-prerequisites)
 7. [Step-by-Step Local Setup Guide](#7-step-by-step-local-setup-guide)
 8. [Environment Variables Reference](#8-environment-variables-reference)
-9. [Seeded Demo Accounts](#9-seeded-demo-accounts)
-10. [Testing, Verification & Clean Build](#10-testing-verification--clean-build)
-11. [Production Deployment, Backup & Restore](#11-production-deployment-backup--restore)
-12. [Documentation Index](#12-documentation-index)
+9. [Testing, Verification & Clean Build](#9-testing-verification--clean-build)
+10. [Production Deployment, Backup & Restore](#10-production-deployment-backup--restore)
+11. [Documentation Index](#11-documentation-index)
 
 ---
 
@@ -177,7 +176,7 @@ npx --prefix server prisma db push
 # 3. Seed skills, career roles, question bank, and learning resources
 npx --prefix server tsx prisma/seed_phase2.ts
 
-# 4. Seed college, departments, demo users, opportunities, and baseline attempts
+# 4. Seed college, departments, baseline institutional records, opportunities, and assessments
 npm --prefix server run prisma:seed
 
 # 5. Synchronize assessment question counts across all tracks
@@ -216,23 +215,7 @@ Configured in `server/.env` (validated at startup by `server/src/config/env.ts`)
 
 ---
 
-## 9. Seeded Demo Accounts
-
-All seeded accounts below are pre-verified and active after running the seed scripts (see `DEMO_GUIDE.md` for full walkthrough steps):
-
-| Role | Email | Password | Portal Route |
-|---|---|---|---|
-| **Student** | `shikhaa.nagar@apex.edu` | `Student@2026!` | `/student/dashboard` |
-| **Company (InnoTech)** | `priya.nair@innotech.io` | `Recruiter@2026!` | `/company/dashboard` |
-| **Company (DataScale)** | `sarah.jenkins@datascalesystems.io` | `Recruiter@2026!` | `/company/dashboard` |
-| **Faculty (Academician)** | `r.chandra@niet.edu` | `Faculty@2026!` | `/academician/dashboard` |
-| **College Admin (TPO)** | `admin@niet.edu` | `Admin@SkillBridge2026!` | `/admin/dashboard` |
-
-> Also available on the **Landing Page Access Hub (`G01`)** and **Sign-In Page (`G02`)** via one-click preset buttons.
-
----
-
-## 10. Testing, Verification & Clean Build
+## 9. Testing, Verification & Clean Build
 
 ### Production TypeScript & Bundle Build
 
@@ -252,7 +235,7 @@ npm test
 
 ---
 
-## 11. Production Deployment, Backup & Restore
+## 10. Production Deployment, Backup & Restore
 
 ### Single-Instance Production Run (PM2 + Nginx)
 
@@ -279,7 +262,7 @@ chmod +x scripts/backup-db.sh scripts/test-restore.sh
 
 ---
 
-## 12. Documentation Index
+## 11. Documentation Index
 
 * [`DEMO_GUIDE.md`](DEMO_GUIDE.md) — Role-by-role presentation & acceptance scenario walkthrough
 * [`docs/implementation/implementation-phases.md`](docs/implementation/implementation-phases.md) — Phase 0–7 build plan & exit criteria
