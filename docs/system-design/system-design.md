@@ -276,60 +276,346 @@ flowchart TD
 
 ## 4. Database Entity Relationship (ER) Diagram
 
+Only the **actively used PostgreSQL/Prisma models** in `server/src/` (`server/prisma/schema.prisma`) are modeled below, organized into three clean, readable domain diagrams with exact primary keys (`PK`), foreign keys (`FK`), unique keys (`UK`), and core fields.
+
+### 4.1 Identity, Institution & Role Profiles
+
 ```mermaid
 erDiagram
+    COLLEGE {
+        string id PK
+        string name
+        string code UK
+        string domain
+    }
+
+    DEPARTMENT {
+        string id PK
+        string collegeId FK
+        string name
+        string code
+    }
+
+    USER {
+        string id PK
+        string collegeId FK
+        string email UK
+        string passwordHash
+        UserRole role
+        boolean isEmailVerified
+        UserStatus status
+    }
+
+    EMAIL_VERIFICATION_TOKEN {
+        string id PK
+        string userId FK
+        string tokenHash UK
+        datetime expiresAt
+        boolean used
+    }
+
+    PASSWORD_RESET_TOKEN {
+        string id PK
+        string userId FK
+        string tokenHash UK
+        datetime expiresAt
+        boolean used
+    }
+
+    REFRESH_TOKEN {
+        string id PK
+        string userId FK
+        string familyId
+        string tokenHash UK
+        boolean revoked
+        datetime expiresAt
+    }
+
+    STUDENT_PROFILE {
+        string id PK
+        string userId FK
+        string departmentId FK
+        string targetRoleId FK
+        string studentId
+        string fullName
+        int batchYear
+        float cgpa
+        float readinessScore
+    }
+
+    COMPANY_PROFILE {
+        string id PK
+        string userId FK
+        string companyName
+        string recruiterName
+        VerificationStatus verificationStatus
+    }
+
+    ACADEMICIAN_PROFILE {
+        string id PK
+        string userId FK
+        string departmentId FK
+        string employeeId
+        string fullName
+        string designation
+    }
+
+    COLLEGE_ADMIN_PROFILE {
+        string id PK
+        string userId FK
+        string fullName
+        string designation
+    }
+
     COLLEGE ||--o{ DEPARTMENT : contains
     COLLEGE ||--o{ USER : enrolls
-    COLLEGE ||--o{ OPPORTUNITY : scopes
-    COLLEGE ||--o{ AUDIT_LOG : tracks
-
-    DEPARTMENT ||--o{ COURSE : offers
-    DEPARTMENT ||--o{ STUDENT_PROFILE : belongs
+    DEPARTMENT ||--o{ STUDENT_PROFILE : belongs_to
     DEPARTMENT ||--o{ ACADEMICIAN_PROFILE : employs
 
-    USER ||--o| STUDENT_PROFILE : identifies
-    USER ||--o| COMPANY_PROFILE : identifies
-    USER ||--o| ACADEMICIAN_PROFILE : identifies
-    USER ||--o| COLLEGE_ADMIN_PROFILE : identifies
-    USER ||--o{ REFRESH_TOKEN : owns
-    USER ||--o{ IN_APP_NOTIFICATION : receives
+    USER ||--o| STUDENT_PROFILE : has_profile
+    USER ||--o| COMPANY_PROFILE : has_profile
+    USER ||--o| ACADEMICIAN_PROFILE : has_profile
+    USER ||--o| COLLEGE_ADMIN_PROFILE : has_profile
+    USER ||--o{ EMAIL_VERIFICATION_TOKEN : verifies_via
+    USER ||--o{ PASSWORD_RESET_TOKEN : resets_via
+    USER ||--o{ REFRESH_TOKEN : owns_session
+```
 
-    CAREER_ROLE ||--o{ ROLE_SKILL_REQUIREMENT : defines
+### 4.2 Skills, Assessments & Learning Roadmaps
+
+```mermaid
+erDiagram
+    SKILL_CATEGORY {
+        string id PK
+        string name UK
+    }
+
+    SKILL {
+        string id PK
+        string categoryId FK
+        string name UK
+    }
+
+    CAREER_ROLE {
+        string id PK
+        string departmentId FK
+        string title UK
+    }
+
+    ROLE_SKILL_REQUIREMENT {
+        string id PK
+        string careerRoleId FK
+        string skillId FK
+        float weight
+        float benchmarkScore
+    }
+
+    ASSESSMENT {
+        string id PK
+        string collegeId FK
+        string careerRoleId FK
+        string title
+        int durationMinutes
+        int totalQuestions
+        AssessmentStatus status
+    }
+
+    QUESTION_BANK {
+        string id PK
+        string assessmentId FK
+        string skillId FK
+        string questionText
+        string correctOptionId
+        QuestionStatus status
+        boolean isAiGenerated
+    }
+
+    ASSESSMENT_ATTEMPT {
+        string id PK
+        string studentId FK
+        string assessmentId FK
+        float totalScore
+        AttemptStatus status
+        datetime completedAt
+    }
+
+    QUESTION_RESPONSE {
+        string id PK
+        string attemptId FK
+        string questionId FK
+        string selectedOptionId
+        boolean isCorrect
+    }
+
+    ATTEMPT_SKILL_SCORE {
+        string id PK
+        string attemptId FK
+        string skillId FK
+        int questionsCount
+        int correctCount
+        float scorePercentage
+    }
+
+    STUDENT_SKILL_SCORE {
+        string id PK
+        string studentId FK
+        string skillId FK
+        float score
+        datetime lastAssessedAt
+    }
+
+    LEARNING_RESOURCE {
+        string id PK
+        string title
+        string url
+        string provider
+        ResourceType type
+        boolean isActive
+    }
+
+    RESOURCE_SKILL_MAPPING {
+        string id PK
+        string resourceId FK
+        string skillId FK
+    }
+
+    STUDENT_LEARNING_PROGRESS {
+        string id PK
+        string studentId FK
+        string resourceId FK
+        LearningStatus status
+    }
+
     SKILL_CATEGORY ||--o{ SKILL : classifies
+    CAREER_ROLE ||--o{ ROLE_SKILL_REQUIREMENT : defines
     SKILL ||--o{ ROLE_SKILL_REQUIREMENT : required_in
-    SKILL ||--o{ COURSE_SKILL_MAPPING : taught_in
-    COURSE ||--o{ COURSE_SKILL_MAPPING : maps_to
+    CAREER_ROLE ||--o{ ASSESSMENT : maps_to
+    ASSESSMENT ||--o{ QUESTION_BANK : contains
     SKILL ||--o{ QUESTION_BANK : tests
-    SKILL ||--o{ STUDENT_SKILL_SCORE : measures
-    SKILL ||--o{ RESOURCE_SKILL_MAPPING : referenced_by
 
+    ASSESSMENT ||--o{ ASSESSMENT_ATTEMPT : attempted_in
     STUDENT_PROFILE ||--o{ ASSESSMENT_ATTEMPT : takes
-    ASSESSMENT_ATTEMPT ||--o{ QUESTION_RESPONSE : contains
-    QUESTION_BANK ||--o{ QUESTION_RESPONSE : answered_for
-    STUDENT_PROFILE ||--o{ STUDENT_SKILL_SCORE : achieves
-    STUDENT_PROFILE ||--o{ PORTFOLIO_ITEM : produces
-    STUDENT_PROFILE ||--o{ DOCUMENT : uploads
-    STUDENT_PROFILE ||--o{ APPLICATION : submits
-    STUDENT_PROFILE ||--o{ OPPORTUNITY_BOOKMARK : bookmarks
-    STUDENT_PROFILE ||--o{ STUDENT_LEARNING_PROGRESS : tracks
+    ASSESSMENT_ATTEMPT ||--o{ QUESTION_RESPONSE : records
+    QUESTION_BANK ||--o{ QUESTION_RESPONSE : answered_by
+    ASSESSMENT_ATTEMPT ||--o{ ATTEMPT_SKILL_SCORE : breaks_down
+    SKILL ||--o{ ATTEMPT_SKILL_SCORE : scored_in
+
+    STUDENT_PROFILE ||--o{ STUDENT_SKILL_SCORE : maintains
+    SKILL ||--o{ STUDENT_SKILL_SCORE : tracks
 
     LEARNING_RESOURCE ||--o{ RESOURCE_SKILL_MAPPING : tags
-    LEARNING_RESOURCE ||--o{ STUDENT_LEARNING_PROGRESS : undertaken
+    SKILL ||--o{ RESOURCE_SKILL_MAPPING : remediated_by
+    LEARNING_RESOURCE ||--o{ STUDENT_LEARNING_PROGRESS : tracked_in
+    STUDENT_PROFILE ||--o{ STUDENT_LEARNING_PROGRESS : updates
+```
+
+### 4.3 Opportunities, Applications & Document Consent Vault
+
+```mermaid
+erDiagram
+    COMPANY_PROFILE {
+        string id PK
+        string companyName
+        VerificationStatus verificationStatus
+    }
+
+    OPPORTUNITY {
+        string id PK
+        string collegeId FK
+        string companyId FK
+        string title
+        OpportunityType type
+        WorkMode workMode
+        float minCgpa
+        datetime deadline
+        OpportunityStatus status
+    }
+
+    OPPORTUNITY_REQUIRED_SKILL {
+        string id PK
+        string opportunityId FK
+        string skillId FK
+        float minProficiency
+        boolean isRequired
+    }
+
+    OPPORTUNITY_BOOKMARK {
+        string id PK
+        string studentId FK
+        string opportunityId FK
+    }
+
+    STUDENT_PROFILE {
+        string id PK
+        string studentId
+        string fullName
+        float readinessScore
+    }
+
+    APPLICATION {
+        string id PK
+        string opportunityId FK
+        string studentId FK
+        ApplicationStatus status
+        float matchScore
+        boolean profileConsentGranted
+        string consentTextVersion
+    }
+
+    APPLICATION_STATUS_HISTORY {
+        string id PK
+        string applicationId FK
+        string actorId
+        string fromStatus
+        string toStatus
+    }
+
+    INTERVIEW_SCHEDULE {
+        string id PK
+        string applicationId FK
+        datetime scheduledAt
+        InterviewMode mode
+        InterviewOutcome outcome
+    }
+
+    PORTFOLIO_ITEM {
+        string id PK
+        string studentId FK
+        string title
+        PortfolioCategory category
+        boolean isVerified
+    }
+
+    DOCUMENT {
+        string id PK
+        string studentId FK
+        DocumentType documentType
+        string title
+        string cloudinaryPublicId UK
+        boolean isPrivate
+    }
+
+    DOCUMENT_CONSENT_GRANT {
+        string id PK
+        string applicationId FK
+        string documentId FK
+        ConsentGrantStatus status
+    }
 
     COMPANY_PROFILE ||--o{ OPPORTUNITY : publishes
-    COMPANY_PROFILE ||--o{ COLLABORATION_PROGRAM : sponsors
-    
     OPPORTUNITY ||--o{ OPPORTUNITY_REQUIRED_SKILL : requires
-    OPPORTUNITY ||--o{ APPLICATION : receives
     OPPORTUNITY ||--o{ OPPORTUNITY_BOOKMARK : bookmarked_by
+    STUDENT_PROFILE ||--o{ OPPORTUNITY_BOOKMARK : saves
 
-    APPLICATION ||--o{ APPLICATION_STATUS_HISTORY : records
+    OPPORTUNITY ||--o{ APPLICATION : receives
+    STUDENT_PROFILE ||--o{ APPLICATION : submits
+    APPLICATION ||--o{ APPLICATION_STATUS_HISTORY : logs
     APPLICATION ||--o{ INTERVIEW_SCHEDULE : schedules
-    APPLICATION ||--o{ DOCUMENT_CONSENT_GRANT : authorizes
-    DOCUMENT ||--o{ DOCUMENT_CONSENT_GRANT : shared_under
 
-    COLLABORATION_PROGRAM ||--o{ EXPRESSION_OF_INTEREST : receives
-    ACADEMICIAN_PROFILE ||--o{ EXPRESSION_OF_INTEREST : submits
+    STUDENT_PROFILE ||--o{ PORTFOLIO_ITEM : showcases
+    STUDENT_PROFILE ||--o{ DOCUMENT : uploads
+    APPLICATION ||--o{ DOCUMENT_CONSENT_GRANT : authorizes
+    DOCUMENT ||--o{ DOCUMENT_CONSENT_GRANT : shared_via
 ```
 
 ---
