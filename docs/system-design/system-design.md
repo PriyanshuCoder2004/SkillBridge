@@ -67,122 +67,102 @@ flowchart TD
 
 ---
 
-## 2. System Use Case Diagram (Implemented Features)
+## 2. System Use Case Diagram (4 Core Roles)
 
-The following UML-style Use Case diagram models every implemented capability inside the **SkillBridge Portal** system boundary across its four role-based actors (**Student**, **Company / Recruiter**, **Academician / Faculty**, **College Admin / TPO**) and three external system actors (**Brevo SMTP**, **Cloudinary**, **Google Gemini AI**).
+The Use Case diagram below shows all core implemented features inside the **SkillBridge Portal** across its **4 actors**: **Student**, **Company**, **Academician**, and **College Admin**.
 
 ```mermaid
 flowchart LR
-    %% Primary Human Actors (Left)
-    Student(["Student\n(Learner)"])
-    Company(["Industry / Company\n(Recruiter)"])
-    Academician(["Academician\n(Faculty)"])
-    Admin(["College Admin\n(TPO)"])
+    %% 2 Actors on Left
+    Student[["Actor: Student"]]
+    Academician[["Actor: Academician / Faculty"]]
 
-    %% System Boundary
-    subgraph SystemBoundary ["SkillBridge Portal — System Boundary"]
+    subgraph SystemBoundary ["SkillBridge Portal (System Boundary)"]
         direction TB
 
-        subgraph AuthUC ["Authentication & Account Management (G01–G09)"]
-            UC1(["Register Role Account"])
-            UC2(["Verify Email via 6-Digit OTP"])
-            UC3(["Sign In / Refresh / Logout"])
-            UC4(["Reset Password via OTP"])
+        subgraph StudentPortal ["Student Portal"]
+            direction LR
+            S1(["Register, OTP Verify & Sign In"])
+            S2(["Profile & Upload Resume"])
+            S3(["Take MCQ Assessments"])
+            S4(["Score & Readiness Index"])
+            S5(["AI Chat & Roadmap"])
+            S6(["Browse & Apply for Jobs"])
+            S7(["Document Sharing Consent"])
         end
 
-        subgraph StudentUC ["Student Skill & Placement Journey (S01–S12)"]
-            UC5(["Manage Profile, Target Role & Portfolio"])
-            UC6(["Upload Private Resume & Documents"])
-            UC7(["Take Timed MCQ Skill Assessment"])
-            UC8(["Compute Score, Skill Gaps & Readiness"])
-            UC9(["AI Gap Advice, Roadmap & Career Chat"])
-            UC10(["Track Learning Roadmap Progress"])
-            UC11(["Search & Apply to Opportunities"])
-            UC12(["Grant / Revoke Document Consent"])
+        subgraph FacultyPortal ["Academician / Faculty Portal"]
+            direction LR
+            F1(["Register & Sign In"])
+            F2(["Track Advisee Readiness"])
+            F3(["Review Project Milestones"])
+            F4(["Record Mentoring Feedback"])
+            F5(["Join Industry Collaborations"])
         end
 
-        subgraph CompanyUC ["Company Recruitment Workflow (C01–C09)"]
-            UC13(["Manage Company Profile"])
-            UC14(["Create & Manage Opportunity Listings"])
-            UC15(["Screen Matched Applicants & Docs"])
-            UC16(["Schedule Interviews & Pipeline Status"])
+        subgraph CompanyPortal ["Company / Recruiter Portal"]
+            direction LR
+            C5(["Schedule Interviews & Offer"])
+            C4(["Screen Matched Applicants"])
+            C3(["Post Jobs & Internships"])
+            C2(["Manage Company Profile"])
+            C1(["Register, OTP Verify & Sign In"])
         end
 
-        subgraph FacultyUC ["Academician Oversight & Collaboration (A01–A08)"]
-            UC17(["Monitor Advisee Readiness Cohort"])
-            UC18(["Review Project Milestones & Mentoring"])
-            UC19(["Join Industry Collaborations & EOIs"])
-        end
-
-        subgraph AdminUC ["College Admin / TPO Governance (AD01–AD08)"]
-            UC20(["Approve Partners & Opportunity Listings"])
-            UC21(["Manage Users, Skills & MCQ Bank"])
-            UC22(["Draft & Approve AI MCQ Questions"])
-            UC23(["View Institutional Analytics & Audits"])
+        subgraph AdminPortal ["College Admin / TPO Portal"]
+            direction LR
+            A5(["Draft & Approve AI Questions"])
+            A4(["Manage Skills & MCQ Bank"])
+            A6(["View Analytics & Audit Logs"])
+            A3(["Manage Users & Roles"])
+            A2(["Approve Companies & Jobs"])
+            A1(["Admin Sign In"])
         end
     end
 
-    %% External System Actors (Right)
-    Brevo["«system»\nBrevo SMTP"]
-    Cloudinary["«system»\nCloudinary Vault"]
-    Gemini["«system»\nGoogle Gemini AI"]
+    %% 2 Actors on Right
+    Company[["Actor: Company / Recruiter"]]
+    Admin[["Actor: College Admin / TPO"]]
 
-    %% Primary Actor Associations
-    Student --- UC1
-    Student --- UC3
-    Student --- UC5
-    Student --- UC7
-    Student --- UC10
-    Student --- UC11
+    %% Left Actors -> Use Cases
+    Student --- S1
+    Student --- S2
+    Student --- S3
+    Student --- S5
+    Student --- S6
+    S3 -.->|"«include»"| S4
+    S5 -.->|"«extend»"| S4
+    S6 -.->|"«include»"| S7
 
-    Company --- UC1
-    Company --- UC3
-    Company --- UC13
-    Company --- UC14
-    Company --- UC15
+    Academician --- F1
+    Academician --- F2
+    Academician --- F3
+    Academician --- F4
+    Academician --- F5
 
-    Academician --- UC1
-    Academician --- UC3
-    Academician --- UC17
-    Academician --- UC18
-    Academician --- UC19
+    %% Use Cases -> Right Actors
+    C1 --- Company
+    C2 --- Company
+    C3 --- Company
+    C4 --- Company
+    C5 -.->|"«extend»"| C4
 
-    Admin --- UC3
-    Admin --- UC20
-    Admin --- UC21
-    Admin --- UC23
-
-    %% UML <<include>> & <<extend>> Dependencies
-    UC1 -.->|"«include»"| UC2
-    UC4 -.->|"«extend»"| UC3
-    UC6 -.->|"«extend»"| UC5
-    UC7 -.->|"«include»"| UC8
-    UC9 -.->|"«extend»"| UC8
-    UC11 -.->|"«include»"| UC12
-    UC16 -.->|"«extend»"| UC15
-    UC22 -.->|"«extend»"| UC21
-
-    %% External System Interactions
-    UC2 --> Brevo
-    UC4 --> Brevo
-    UC6 --> Cloudinary
-    UC12 --> Cloudinary
-    UC15 --> Cloudinary
-    UC9 --> Gemini
-    UC22 --> Gemini
+    A1 --- Admin
+    A2 --- Admin
+    A3 --- Admin
+    A4 --- Admin
+    A6 --- Admin
+    A5 -.->|"«extend»"| A4
 ```
 
-### 2.1 Actor & Use Case Summary Matrix
+### 2.1 Easy Role-by-Role Explanation
 
-| Actor | Role / Type | Implemented Use Cases |
+| Actor | Main Purpose in SkillBridge | Key Actions |
 |---|---|---|
-| **Student** | Primary Actor | Register & OTP verify (`G04`/`G07`), Sign in / password reset (`G02`/`G06`/`G08`), Profile & portfolio (`S02`/`S03`), Private Cloudinary uploads, Timed MCQ diagnostics (`S04`/`S05`), Score & Readiness Index (`S01`/`S06`), Personalized Roadmap (`S07`), AI Career Assistant & gap advice (`S06`/`S12`), Opportunity search, DPDP consent & application tracking (`S08`–`S11`) |
-| **Company** | Primary Actor | Corporate onboarding (`G09`/`G07`), Sign in (`G02`), Company profile (`C02`), Opportunity authoring (`C03`–`C05`), Skill-match applicant screening & consented dossier view (`C06`/`C07`), Interview scheduling & recruitment pipeline (`C08`/`C09`) |
-| **Academician** | Primary Actor | Faculty onboarding (`G05`), Sign in (`G02`), Faculty profile (`A02`), Advisee cohort readiness monitoring (`A01`/`A03`/`A04`), Project milestone review & mentoring logs (`A05`/`A08`), Industry collaboration & EOI submission (`A06`/`A07`) |
-| **College Admin (TPO)** | Primary Actor | Provisioned sign-in (`G02`, no public admin signup), User management (`AD02`), Partner & opportunity approvals (`AD03`/`AD04`), Skill/role/question bank curation & Human-in-the-Loop AI question drafting (`AD05`), Collaboration programs (`AD07`), Institutional analytics & audit logs (`AD01`/`AD06`/`AD08`) |
-| **Brevo SMTP** | `«system»` | Dispatches 6-digit OTP verification and password reset emails (`EmailService`) |
-| **Cloudinary Vault** | `«system»` | Stores private student resumes/transcripts via signed uploads and time-limited delivery URLs (`CloudinaryService`) |
-| **Google Gemini AI** | `«system»` | Powers advisory Career Assistant chat (text + code screenshot), Skill-Gap Explanations, 3-stage Roadmap Guidance, and AI MCQ Question Drafting (`AIService`) |
+| **1. Student** | Build skills & apply to jobs | Sign up with 6-digit email OTP, update profile & upload documents, take MCQ tests, check Readiness Score & Skill Gaps, use AI Career Assistant & Learning Roadmap, and apply to opportunities with document sharing consent. |
+| **2. Company** | Hire skilled campus talent | Register & maintain company profile (approved by Admin), post internships/jobs, view matched applicants & consented resumes, shortlist candidates, and schedule interviews. |
+| **3. Academician** | Guide & evaluate students | Sign in as faculty, monitor advisee students' readiness scores & skill gaps, review/grade student project milestones, log mentoring feedback, and express interest in industry collaborations/FDPs. |
+| **4. College Admin** | Govern & monitor the campus | Sign in via provisioned admin account, approve registered companies & job postings, manage users, curate skills/MCQ question banks, review & approve AI-drafted questions, and track placement analytics & audit logs. |
 
 ---
 
