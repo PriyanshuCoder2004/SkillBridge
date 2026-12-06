@@ -67,9 +67,128 @@ flowchart TD
 
 ---
 
-## 2. Role-Based User Flows
+## 2. System Use Case Diagram (Implemented Features)
 
-### 2.1 Student User Flow
+The following UML-style Use Case diagram models every implemented capability inside the **SkillBridge Portal** system boundary across its four role-based actors (**Student**, **Company / Recruiter**, **Academician / Faculty**, **College Admin / TPO**) and three external system actors (**Brevo SMTP**, **Cloudinary**, **Google Gemini AI**).
+
+```mermaid
+flowchart LR
+    %% Primary Human Actors (Left)
+    Student(["Student\n(Learner)"])
+    Company(["Industry / Company\n(Recruiter)"])
+    Academician(["Academician\n(Faculty)"])
+    Admin(["College Admin\n(TPO)"])
+
+    %% System Boundary
+    subgraph SystemBoundary ["SkillBridge Portal — System Boundary"]
+        direction TB
+
+        subgraph AuthUC ["Authentication & Account Management (G01–G09)"]
+            UC1(["Register Role Account"])
+            UC2(["Verify Email via 6-Digit OTP"])
+            UC3(["Sign In / Refresh / Logout"])
+            UC4(["Reset Password via OTP"])
+        end
+
+        subgraph StudentUC ["Student Skill & Placement Journey (S01–S12)"]
+            UC5(["Manage Profile, Target Role & Portfolio"])
+            UC6(["Upload Private Resume & Documents"])
+            UC7(["Take Timed MCQ Skill Assessment"])
+            UC8(["Compute Score, Skill Gaps & Readiness"])
+            UC9(["AI Gap Advice, Roadmap & Career Chat"])
+            UC10(["Track Learning Roadmap Progress"])
+            UC11(["Search & Apply to Opportunities"])
+            UC12(["Grant / Revoke Document Consent"])
+        end
+
+        subgraph CompanyUC ["Company Recruitment Workflow (C01–C09)"]
+            UC13(["Manage Company Profile"])
+            UC14(["Create & Manage Opportunity Listings"])
+            UC15(["Screen Matched Applicants & Docs"])
+            UC16(["Schedule Interviews & Pipeline Status"])
+        end
+
+        subgraph FacultyUC ["Academician Oversight & Collaboration (A01–A08)"]
+            UC17(["Monitor Advisee Readiness Cohort"])
+            UC18(["Review Project Milestones & Mentoring"])
+            UC19(["Join Industry Collaborations & EOIs"])
+        end
+
+        subgraph AdminUC ["College Admin / TPO Governance (AD01–AD08)"]
+            UC20(["Approve Partners & Opportunity Listings"])
+            UC21(["Manage Users, Skills & MCQ Bank"])
+            UC22(["Draft & Approve AI MCQ Questions"])
+            UC23(["View Institutional Analytics & Audits"])
+        end
+    end
+
+    %% External System Actors (Right)
+    Brevo["«system»\nBrevo SMTP"]
+    Cloudinary["«system»\nCloudinary Vault"]
+    Gemini["«system»\nGoogle Gemini AI"]
+
+    %% Primary Actor Associations
+    Student --- UC1
+    Student --- UC3
+    Student --- UC5
+    Student --- UC7
+    Student --- UC10
+    Student --- UC11
+
+    Company --- UC1
+    Company --- UC3
+    Company --- UC13
+    Company --- UC14
+    Company --- UC15
+
+    Academician --- UC1
+    Academician --- UC3
+    Academician --- UC17
+    Academician --- UC18
+    Academician --- UC19
+
+    Admin --- UC3
+    Admin --- UC20
+    Admin --- UC21
+    Admin --- UC23
+
+    %% UML <<include>> & <<extend>> Dependencies
+    UC1 -.->|"«include»"| UC2
+    UC4 -.->|"«extend»"| UC3
+    UC6 -.->|"«extend»"| UC5
+    UC7 -.->|"«include»"| UC8
+    UC9 -.->|"«extend»"| UC8
+    UC11 -.->|"«include»"| UC12
+    UC16 -.->|"«extend»"| UC15
+    UC22 -.->|"«extend»"| UC21
+
+    %% External System Interactions
+    UC2 --> Brevo
+    UC4 --> Brevo
+    UC6 --> Cloudinary
+    UC12 --> Cloudinary
+    UC15 --> Cloudinary
+    UC9 --> Gemini
+    UC22 --> Gemini
+```
+
+### 2.1 Actor & Use Case Summary Matrix
+
+| Actor | Role / Type | Implemented Use Cases |
+|---|---|---|
+| **Student** | Primary Actor | Register & OTP verify (`G04`/`G07`), Sign in / password reset (`G02`/`G06`/`G08`), Profile & portfolio (`S02`/`S03`), Private Cloudinary uploads, Timed MCQ diagnostics (`S04`/`S05`), Score & Readiness Index (`S01`/`S06`), Personalized Roadmap (`S07`), AI Career Assistant & gap advice (`S06`/`S12`), Opportunity search, DPDP consent & application tracking (`S08`–`S11`) |
+| **Company** | Primary Actor | Corporate onboarding (`G09`/`G07`), Sign in (`G02`), Company profile (`C02`), Opportunity authoring (`C03`–`C05`), Skill-match applicant screening & consented dossier view (`C06`/`C07`), Interview scheduling & recruitment pipeline (`C08`/`C09`) |
+| **Academician** | Primary Actor | Faculty onboarding (`G05`), Sign in (`G02`), Faculty profile (`A02`), Advisee cohort readiness monitoring (`A01`/`A03`/`A04`), Project milestone review & mentoring logs (`A05`/`A08`), Industry collaboration & EOI submission (`A06`/`A07`) |
+| **College Admin (TPO)** | Primary Actor | Provisioned sign-in (`G02`, no public admin signup), User management (`AD02`), Partner & opportunity approvals (`AD03`/`AD04`), Skill/role/question bank curation & Human-in-the-Loop AI question drafting (`AD05`), Collaboration programs (`AD07`), Institutional analytics & audit logs (`AD01`/`AD06`/`AD08`) |
+| **Brevo SMTP** | `«system»` | Dispatches 6-digit OTP verification and password reset emails (`EmailService`) |
+| **Cloudinary Vault** | `«system»` | Stores private student resumes/transcripts via signed uploads and time-limited delivery URLs (`CloudinaryService`) |
+| **Google Gemini AI** | `«system»` | Powers advisory Career Assistant chat (text + code screenshot), Skill-Gap Explanations, 3-stage Roadmap Guidance, and AI MCQ Question Drafting (`AIService`) |
+
+---
+
+## 3. Role-Based User Flows
+
+### 3.1 Student User Flow
 Core Journey: *Assess -> Analyze -> Learn -> Match -> Apply -> Track*
 
 ```mermaid
@@ -98,7 +217,7 @@ flowchart TD
     MyApps --> Outcome[View Selection / Outcome]
 ```
 
-### 2.2 Company User Flow
+### 3.2 Company User Flow
 Recruitment Lifecycle: *Onboard -> Post -> Review -> Screen -> Interview -> Decide*
 
 ```mermaid
@@ -125,7 +244,7 @@ flowchart TD
     C_InterviewOutcome -- Reject --> C_RejectStatus
 ```
 
-### 2.3 Academician User Flow
+### 3.3 Academician User Flow
 Mentorship & Collaboration: *Advise -> Review -> Collaborate -> Mentor*
 
 ```mermaid
@@ -148,7 +267,7 @@ flowchart TD
     A_SubmitEOI --> A_TrackEOI[Track EOI Acceptance Status]
 ```
 
-### 2.4 College Admin User Flow
+### 3.4 College Admin User Flow
 Governance & Analytics: *Supervise -> Approve -> Curate -> Align -> Audit*
 
 ```mermaid
@@ -175,7 +294,7 @@ flowchart TD
 
 ---
 
-## 3. Database Entity Relationship (ER) Diagram
+## 4. Database Entity Relationship (ER) Diagram
 
 ```mermaid
 erDiagram
@@ -235,9 +354,9 @@ erDiagram
 
 ---
 
-## 4. API Flow Diagrams
+## 5. API Flow Diagrams
 
-### 4.1 Registration & Authentication Flow
+### 5.1 Registration & Authentication Flow
 ```mermaid
 sequenceDiagram
     autonumber
@@ -290,7 +409,7 @@ sequenceDiagram
     end
 ```
 
-### 4.2 Skill Assessment & Deterministic Scoring Flow
+### 5.2 Skill Assessment & Deterministic Scoring Flow
 ```mermaid
 sequenceDiagram
     autonumber
@@ -321,7 +440,7 @@ sequenceDiagram
     Client->>Student: Display Diagnostic Results & Gaps (S06)
 ```
 
-### 4.3 Opportunity Application with Student Profile Consent Flow (Phase 3 Core)
+### 5.3 Opportunity Application with Student Profile Consent Flow (Phase 3 Core)
 *(Note: Staged implementation: Phase 3 strictly enforces explicit profile-field consent `profileConsentGranted: true` with allowlisted `disclosedProfileFields`; binary file uploads, document selection, and `DocumentConsentGrant` are introduced exclusively in Phase 5 once the Cloudinary vault is active).*
 ```mermaid
 sequenceDiagram
@@ -367,7 +486,7 @@ sequenceDiagram
     end
 ```
 
-### 4.4 Secure Document Upload & Private Access Flow
+### 5.4 Secure Document Upload & Private Access Flow
 ```mermaid
 sequenceDiagram
     autonumber
@@ -406,7 +525,7 @@ sequenceDiagram
     end
 ```
 
-### 4.5 AI Career Assistant Flow with Guardrails & Fallback
+### 5.5 AI Career Assistant Flow with Guardrails & Fallback
 *(Note: Scope limited to approved basic advisory AI: career chat S12, gap explanation S06, roadmap sequencing S07, and admin question drafting AD05 with mandatory human review. Resume Feedback and Mock Interview practice features are formally deferred from this semester's scope).*
 ```mermaid
 sequenceDiagram
@@ -438,9 +557,9 @@ sequenceDiagram
 
 ---
 
-## 5. Security, Privacy, Consent & Resilience Architecture
+## 6. Security, Privacy, Consent & Resilience Architecture
 
-### 5.1 Authentication & Session Lifecycle
+### 6.1 Authentication & Session Lifecycle
 - **Dual-Token Architecture**: Implements stateless JSON Web Tokens (JWT) with strict transport boundaries:
   - `AccessToken`: Short-lived (15-minute validity), carries `{ userId, role, collegeId, status }`. Stored exclusively in ephemeral in-memory JavaScript authentication state (never in `localStorage` or `sessionStorage`). In-memory storage reduces persistent token exposure across browser sessions, but remains accessible to any malicious script executing in the active page context; it does not eliminate XSS risk.
   - `RefreshToken`: Long-lived (7-day validity), cryptographically random 256-bit string, transmitted exclusively via an `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth` cookie (with `Secure` enabled in production HTTPS). Stored hashed in PostgreSQL with token-family tracking (`familyId`, `replacedByTokenHash`).
@@ -448,12 +567,12 @@ sequenceDiagram
 - **Token-Family Reuse Detection**: If an already-revoked refresh token is submitted, token theft is detected: all tokens associated with that `familyId` are immediately revoked in PostgreSQL.
 - **Revocation**: Logout (`POST /api/v1/auth/logout`) or password reset immediately revokes the session `familyId` records in PostgreSQL and clears the browser cookie using matching Path (`/api/v1/auth`), SameSite (`Strict`), and Secure attributes with `Max-Age=0`.
 
-### 5.2 Role Permissions & Institutional Isolation
+### 6.2 Role Permissions & Institutional Isolation
 - **Institutional Scoping**: Every API handler validates `req.collegeId == resource.collegeId`. Cross-college leakage is impossible by design.
 - **Role Isolation**: Strict middleware guards (`requireRole(['STUDENT'])`, `requireRole(['COMPANY'])`, etc.) terminate unauthorized requests with `403 Forbidden`.
 - **Administrative Provisioning**: The `COLLEGE_ADMIN` account cannot be created via public registration. It is seeded once during college provisioning.
 
-### 5.3 Document Privacy, Signed URLs & Access Revocation Architecture
+### 6.3 Document Privacy, Signed URLs & Access Revocation Architecture
 - Resumes and transcripts uploaded by students are classified as **Private Protected Assets** and stored in Cloudinary authenticated storage (Phase 5).
 - A company recruiter cannot view or download a student's documents unless:
   1. The student submitted an application to an active listing owned by that company.
@@ -468,14 +587,14 @@ sequenceDiagram
   - Recruiter evaluation notes and application status audit history are retained for compliance.
   - Any extended post-rejection document access or document retention duration is an open team decision awaiting formal team/compliance approval.
 
-### 5.4 External Service Resilience & Graceful Degradation
+### 6.4 External Service Resilience & Graceful Degradation
 - **Cloudinary Unavailable**: If Cloudinary credentials are absent or the service fails, the document vault displays a descriptive "File Storage Unavailable" notice. The system refuses to record broken uploads.
 - **LLM API Unavailable**: If Gemini/OpenAI rate-limits or fails, the AI gateway serves deterministic advisory templates clearly marked as `[Demo Fallback]`. Core features (MCQ testing, skill gap calculation, placement readiness scores) remain 100% operational because they are calculated using deterministic math in Node.js, not AI.
 - **Email Service Unavailable**: If SMTP/Resend fails, recovery tokens are logged to the backend console in development mode, and users are notified that in-app alerts are active.
 
 ---
 
-## 6. System Evolution & Staged Growth Roadmap
+## 7. System Evolution & Staged Growth Roadmap
 
 Treating system design as an ongoing engineering requirement, SkillBridge is architected across three distinct development stages.
 
