@@ -17,7 +17,7 @@ import {
   Clock
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
-import { useOpportunities, updateOpportunity } from '../../data/opportunitiesData';
+import { useOpportunities, reviewOpportunityOnServer } from '../../data/opportunitiesData';
 
 interface OpportunityQueueItem {
   id: string;
@@ -39,7 +39,7 @@ interface OpportunityQueueItem {
 }
 
 export const AD04OpportunityApproval: React.FC = () => {
-  const { opportunities } = useOpportunities();
+  const { opportunities } = useOpportunities('COLLEGE_ADMIN');
   const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'APPROVED' | 'REJECTED'>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedOppId, setSelectedOppId] = useState<string>('');
@@ -73,24 +73,20 @@ export const AD04OpportunityApproval: React.FC = () => {
   };
 
   const handleGovernanceDecision = async (oppId: string, decision: 'APPROVED' | 'REJECTED') => {
-    try {
-      if (decision === 'APPROVED') {
-        await apiClient.post(`/opportunities/${oppId}/approve`).catch(() => {});
-      } else {
-        await apiClient.post(`/opportunities/${oppId}/reject`, { reason: 'Academic policy revision required.' }).catch(() => {});
-      }
-    } catch (e) {
-      console.log('Simulated opportunity governance API call:', e);
-    }
+    const res = await reviewOpportunityOnServer(
+      oppId,
+      decision,
+      decision === 'REJECTED' ? 'Academic policy revision required.' : 'Approved by Institutional TPO'
+    );
 
-    updateOpportunity(oppId, {
-      status: decision,
-      statusLabel: decision === 'APPROVED' ? 'Approved & Active' : 'Rejected / Revision',
-    });
+    if (!res.success) {
+      triggerToast(res.error || 'Failed to update opportunity status in PostgreSQL.');
+      return;
+    }
 
     triggerToast(
       decision === 'APPROVED'
-        ? `Posting "${activeOpp?.title || 'Requisition'}" approved and published to student opportunity catalog!`
+        ? `Posting "${activeOpp?.title || 'Requisition'}" approved in PostgreSQL and published to students!`
         : `Posting "${activeOpp?.title || 'Requisition'}" rejected/returned for revisions.`
     );
   };

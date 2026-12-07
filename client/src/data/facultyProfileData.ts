@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { api, tokenStore } from '../api/client';
 
 export interface CourseAssignment {
   code: string;
@@ -158,6 +159,19 @@ export function saveFacultyProfile(updated: Partial<FacultyProfile>): FacultyPro
   return nextProfile;
 }
 
+export async function syncFacultyProfileFromBackend(): Promise<FacultyProfile> {
+  if (!tokenStore.get()) return getStoredFacultyProfile();
+  try {
+    const res = await api.get<{ profile: FacultyProfile }>('/academician/profile');
+    if (res.success && res.data?.profile) {
+      return saveFacultyProfile(res.data.profile);
+    }
+  } catch (err) {
+    console.warn('Faculty profile backend sync skipped:', err);
+  }
+  return getStoredFacultyProfile();
+}
+
 export function useFacultyProfile() {
   const [profile, setProfile] = useState<FacultyProfile>(getStoredFacultyProfile);
 
@@ -165,6 +179,10 @@ export function useFacultyProfile() {
     const syncProfile = () => {
       setProfile(getStoredFacultyProfile());
     };
+
+    if (tokenStore.get()) {
+      syncFacultyProfileFromBackend();
+    }
 
     window.addEventListener(EVENT_KEY, syncProfile);
     window.addEventListener('storage', syncProfile);
@@ -178,6 +196,18 @@ export function useFacultyProfile() {
   const updateProfile = (changes: Partial<FacultyProfile>) => {
     const saved = saveFacultyProfile(changes);
     setProfile(saved);
+    if (tokenStore.get()) {
+      api
+        .put<{ profile: FacultyProfile }>('/academician/profile', saved)
+        .then((res) => {
+          if (res.success && res.data?.profile) {
+            saveFacultyProfile(res.data.profile);
+          }
+        })
+        .catch((err) => {
+          console.warn('Faculty profile PostgreSQL update error:', err);
+        });
+    }
     return saved;
   };
 

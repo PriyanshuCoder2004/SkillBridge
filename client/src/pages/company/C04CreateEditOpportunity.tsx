@@ -16,7 +16,11 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
-import { getOpportunityById, addOpportunity, updateOpportunity } from '../../data/opportunitiesData';
+import {
+  getOpportunityById,
+  createOpportunityOnServer,
+  updateOpportunityOnServer,
+} from '../../data/opportunitiesData';
 import { useCompanyProfile } from '../../data/companyProfileData';
 
 const extractStipendNumber = (compStr?: string): string => {
@@ -150,53 +154,46 @@ export const C04CreateEditOpportunity: React.FC = () => {
     const targetId = existingOpp?.id || id;
 
     try {
+      let result: { success: boolean; error?: string };
       if (targetId) {
-        updateOpportunity(targetId, {
+        result = await updateOpportunityOnServer(targetId, {
           title,
-          type: mappedType,
+          type: oppType,
           mode,
+          location: companyProfile.location || 'Bangalore / Campus Node',
           deadline,
           compensation: formattedCompensation,
           skills,
           description: summary || 'Campus recruitment requisition posted via company portal.',
+          cgpaCutoff: parseFloat(cgpa) || 7.0,
         });
       } else {
-        addOpportunity({
+        result = await createOpportunityOnServer({
           title: title || 'Campus Software Engineering Requisition',
-          companyName: companyProfile.companyName || 'DataScale Systems',
-          companyInitials: (companyProfile.companyName || 'DS').slice(0, 2).toUpperCase(),
-          type: mappedType,
+          type: oppType,
           mode,
           location: companyProfile.location || 'Bangalore / Campus Node',
-          deadline: deadline || 'Nov 30, 2026',
+          deadline: deadline || undefined,
           compensation: formattedCompensation,
           skills: skills.length > 0 ? skills : ['React.js', 'Node.js', 'SQL'],
           description: summary || 'Campus recruitment requisition posted via company portal.',
-          status: 'PENDING',
-          statusLabel: 'Pending TPO Review',
-          dept,
           cgpaCutoff: parseFloat(cgpa) || 7.0,
+          allowedDepartments: ['CSE', 'IT'],
         });
       }
 
-      await apiClient.post('/opportunities', {
-        title,
-        description: summary,
-        type: oppType.toUpperCase(),
-        mode,
-        stipend: cleanNum ? parseInt(cleanNum.replace(/,/g, ''), 10) : 0,
-        deadline,
-        minCgpa: parseFloat(cgpa) || 7.0,
-        allowedDepartments: ['CSE', 'IT'],
-        skills,
-      }).catch(err => console.log('API opportunity post err:', err));
+      if (!result.success) {
+        triggerToast(result.error || 'Failed to save opportunity to PostgreSQL.');
+        setIsSubmitting(false);
+        return;
+      }
 
       triggerToast(
         asDraft
           ? 'Opportunity changes saved as draft successfully!'
           : isEditMode
-          ? 'Opportunity updated successfully and synchronized across all dashboards!'
-          : 'Opportunity submitted and synchronized across all dashboards!'
+          ? 'Opportunity updated in PostgreSQL and synchronized across all dashboards!'
+          : 'Opportunity saved to PostgreSQL and submitted for TPO approval!'
       );
 
       setTimeout(() => {

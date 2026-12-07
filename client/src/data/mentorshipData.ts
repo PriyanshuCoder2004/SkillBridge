@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getStoredStudentProfile } from './studentProfileData';
+import { api, tokenStore } from '../api/client';
 
 export interface MentorshipLog {
   id: string;
@@ -252,11 +253,28 @@ export function saveMentorshipLogs(list: MentorshipLog[]): void {
   }
 }
 
+export async function syncMentorshipFromBackend(): Promise<MentorshipLog[]> {
+  if (!tokenStore.get()) return getStoredMentorshipLogs();
+  try {
+    const res = await api.get<{ logs: MentorshipLog[] }>('/academician/mentorship');
+    if (res.success && Array.isArray(res.data?.logs) && res.data.logs.length > 0) {
+      saveMentorshipLogs(res.data.logs);
+      return res.data.logs;
+    }
+  } catch (err) {
+    console.warn('Mentorship logs backend sync skipped:', err);
+  }
+  return getStoredMentorshipLogs();
+}
+
 export function useMentorshipLogs() {
   const [logs, setLogs] = useState<MentorshipLog[]>(getStoredMentorshipLogs);
 
   useEffect(() => {
     const sync = () => setLogs(getStoredMentorshipLogs());
+    if (tokenStore.get()) {
+      syncMentorshipFromBackend();
+    }
     window.addEventListener(EVENT_KEY, sync);
     window.addEventListener('storage', sync);
     return () => {
@@ -271,6 +289,19 @@ export function useMentorshipLogs() {
     const nextLogs = [created, ...logs];
     saveMentorshipLogs(nextLogs);
     setLogs(nextLogs);
+
+    if (tokenStore.get()) {
+      api
+        .post<{ log: MentorshipLog }>('/academician/mentorship', newLog)
+        .then((res) => {
+          if (res.success && res.data?.log) {
+            syncMentorshipFromBackend();
+          }
+        })
+        .catch((err) => {
+          console.warn('Mentorship log PostgreSQL save error:', err);
+        });
+    }
     return created;
   };
 

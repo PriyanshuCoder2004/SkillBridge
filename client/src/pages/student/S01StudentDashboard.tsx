@@ -2,19 +2,19 @@ import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
-import { 
-  Sparkles, 
-  ArrowUpRight, 
-  GraduationCap, 
-  Terminal, 
-  Briefcase, 
-  BarChart3, 
-  ChevronRight, 
-  Info, 
-  Bolt, 
-  BookOpen, 
-  Clock, 
-  PlayCircle, 
+import {
+  Sparkles,
+  ArrowUpRight,
+  GraduationCap,
+  Terminal,
+  Briefcase,
+  BarChart3,
+  ChevronRight,
+  Info,
+  Bolt,
+  BookOpen,
+  Clock,
+  PlayCircle,
   ArrowRight,
   Bell,
   CheckCircle2,
@@ -40,7 +40,7 @@ export const S01StudentDashboard: React.FC = () => {
   const { profile: studentProfile } = useStudentProfile();
   const student = user?.studentProfile;
 
-  const { applications } = useApplications();
+  const { applications } = useApplications('STUDENT');
   const [showCalcModal, setShowCalcModal] = useState(false);
   const [showRoleModal, setShowRoleModal] = useState(false);
   const [selectedAppDetail, setSelectedAppDetail] = useState<ApplicationItem | null>(null);
@@ -110,7 +110,7 @@ export const S01StudentDashboard: React.FC = () => {
           try {
             const raw = localStorage.getItem('skillbridge_latest_attempt');
             currentCache = raw ? JSON.parse(raw) : null;
-          } catch {}
+          } catch { }
           const cacheTime = currentCache?.completedAt ? new Date(currentCache.completedAt).getTime() : 0;
           const cacheSameUser = !currentCache?.userId || !user?.id || currentCache.userId === user.id;
 
@@ -129,7 +129,7 @@ export const S01StudentDashboard: React.FC = () => {
             setCachedLatestAttempt(syncedCache);
             try {
               localStorage.setItem('skillbridge_latest_attempt', JSON.stringify(syncedCache));
-            } catch {}
+            } catch { }
           }
         } else {
           // Ensure another student's cached attempt never shows up for a student with 0 DB attempts
@@ -140,7 +140,7 @@ export const S01StudentDashboard: React.FC = () => {
               localStorage.removeItem('skillbridge_latest_attempt');
               setCachedLatestAttempt(null);
             }
-          } catch {}
+          } catch { }
         }
       }
       if (readinessRes.success && readinessRes.data?.readiness) {
@@ -167,7 +167,7 @@ export const S01StudentDashboard: React.FC = () => {
       try {
         const raw = localStorage.getItem('skillbridge_latest_attempt');
         if (raw) setCachedLatestAttempt(JSON.parse(raw));
-      } catch {}
+      } catch { }
       refreshDashboard();
     };
 
@@ -232,9 +232,9 @@ export const S01StudentDashboard: React.FC = () => {
   const avgScore =
     submittedAttempts.length > 0
       ? Math.round(
-          submittedAttempts.reduce((acc: number, curr: any) => acc + (curr.totalScore || 0), 0) /
-            submittedAttempts.length
-        )
+        submittedAttempts.reduce((acc: number, curr: any) => acc + (curr.totalScore || 0), 0) /
+        submittedAttempts.length
+      )
       : 0;
   const latestAttempt = submittedAttempts.length > 0 ? submittedAttempts[0] : null;
 
@@ -281,7 +281,7 @@ export const S01StudentDashboard: React.FC = () => {
                 <span className="text-xs sm:text-sm font-semibold text-white">
                   Target Role: {targetRole} (Demo)
                 </span>
-                <button 
+                <button
                   onClick={() => setShowRoleModal(true)}
                   className="text-xs text-[#38bdf8] hover:text-[#93c5fd] underline font-medium cursor-pointer transition-colors"
                 >
@@ -329,8 +329,8 @@ export const S01StudentDashboard: React.FC = () => {
                   {attemptedCount > 0
                     ? `${attemptedCount} Tested • ${avgScore}% Avg`
                     : profileData === null
-                    ? 'Loading...'
-                    : 'No tests yet'}
+                      ? 'Loading...'
+                      : 'No tests yet'}
                 </span>
                 <ArrowUpRight className="w-5 h-5 text-[#64748b] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
               </div>
@@ -401,16 +401,16 @@ export const S01StudentDashboard: React.FC = () => {
                 {/* Circular SVG Meter */}
                 <svg className="w-full h-full -rotate-90 transform" viewBox="0 0 100 100">
                   <circle cx="50" cy="50" fill="none" r="41" stroke="#0b223f" strokeWidth="8"></circle>
-                  <circle 
-                    className="transition-all duration-1000 shadow-[0_0_12px_#2dd4bf]" 
-                    cx="50" 
-                    cy="50" 
-                    fill="none" 
-                    r="41" 
-                    stroke={readinessData?.milestoneColor || '#2dd4bf'} 
-                    strokeDasharray="257.6" 
-                    strokeDashoffset={dashOffset} 
-                    strokeLinecap="round" 
+                  <circle
+                    className="transition-all duration-1000 shadow-[0_0_12px_#2dd4bf]"
+                    cx="50"
+                    cy="50"
+                    fill="none"
+                    r="41"
+                    stroke={readinessData?.milestoneColor || '#2dd4bf'}
+                    strokeDasharray="257.6"
+                    strokeDashoffset={dashOffset}
+                    strokeLinecap="round"
                     strokeWidth="8"
                   ></circle>
                 </svg>
@@ -431,7 +431,7 @@ export const S01StudentDashboard: React.FC = () => {
             </div>
 
             {/* How this is calculated trigger */}
-            <button 
+            <button
               onClick={() => setShowCalcModal(!showCalcModal)}
               className="w-full py-2.5 px-3.5 rounded-lg bg-[#071933] hover:bg-[#0c2448] border border-[#132c52] transition-colors text-left flex items-center justify-between group cursor-pointer"
             >
@@ -552,8 +552,8 @@ export const S01StudentDashboard: React.FC = () => {
                           </div>
                           <div className="relative w-full h-2.5 bg-[#08182b] rounded-full overflow-hidden">
                             <div className="absolute top-0 bottom-0 left-0 bg-[#0f345c] rounded-full" style={{ width: `${gapItem.benchmarkScore}%` }}></div>
-                            <div 
-                              className={`absolute top-0 bottom-0 left-0 rounded-full transition-all duration-700 ${meetsBenchmark ? 'bg-[#34d399] shadow-[0_0_8px_#34d399]' : 'bg-[#38bdf8] shadow-[0_0_8px_#38bdf8]'}`} 
+                            <div
+                              className={`absolute top-0 bottom-0 left-0 rounded-full transition-all duration-700 ${meetsBenchmark ? 'bg-[#34d399] shadow-[0_0_8px_#34d399]' : 'bg-[#38bdf8] shadow-[0_0_8px_#38bdf8]'}`}
                               style={{ width: `${Math.min(100, gapItem.currentScore)}%` }}
                             ></div>
                             <div className="absolute top-0 bottom-0 w-0.5 bg-white shadow-[0_0_6px_#ffffff] z-10" style={{ left: `${gapItem.benchmarkScore}%` }}></div>
@@ -574,13 +574,13 @@ export const S01StudentDashboard: React.FC = () => {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#10243e]">
               <p className="text-xs text-[#94a3b8]">Improving these skill gaps raises placement readiness and role alignment.</p>
               <div className="flex items-center gap-2.5 shrink-0">
-                <Link 
+                <Link
                   to="/student/roadmap"
                   className="px-4 py-2 rounded-lg bg-[#071b35] hover:bg-[#0c284e] border border-[#163359] text-xs font-semibold text-[#cbd5e1] hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
                   Explore Bridge Modules
                 </Link>
-                <Link 
+                <Link
                   to="/student/assessments"
                   className="px-4 py-2 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold shadow-sm transition-colors flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
                 >
@@ -701,8 +701,8 @@ export const S01StudentDashboard: React.FC = () => {
               </div>
               <p className="text-xs text-[#94a3b8] mt-1">Track completed diagnostic evaluations, cumulative score averages, and formative skill milestones.</p>
             </div>
-            <Link 
-              to="/student/assessments" 
+            <Link
+              to="/student/assessments"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold shadow-sm transition-colors self-start sm:self-auto"
             >
               <Terminal className="w-3.5 h-3.5" />
@@ -771,12 +771,12 @@ export const S01StudentDashboard: React.FC = () => {
                         {att.skillScores && att.skillScores.length > 0
                           ? att.skillScores.map((s: any) => s.skill?.name || s.skillName).filter(Boolean).slice(0, 3).join(', ')
                           : (att.assessment?.title || att.assessmentTitle || '').toLowerCase().includes('cs core')
-                          ? 'DSA, Operating Systems, DBMS'
-                          : (att.assessment?.title || att.assessmentTitle || '').toLowerCase().includes('cloud')
-                          ? 'Docker, Linux, CI/CD'
-                          : (att.assessment?.title || att.assessmentTitle || '').toLowerCase().includes('ai')
-                          ? 'Machine Learning, Python, ROC-AUC'
-                          : 'React.js, Node.js, SQL Optimization'}
+                            ? 'DSA, Operating Systems, DBMS'
+                            : (att.assessment?.title || att.assessmentTitle || '').toLowerCase().includes('cloud')
+                              ? 'Docker, Linux, CI/CD'
+                              : (att.assessment?.title || att.assessmentTitle || '').toLowerCase().includes('ai')
+                                ? 'Machine Learning, Python, ROC-AUC'
+                                : 'React.js, Node.js, SQL Optimization'}
                       </td>
                       <td className="py-3 px-4">
                         <span className="font-bold text-[#2dd4bf] text-sm">
@@ -790,7 +790,7 @@ export const S01StudentDashboard: React.FC = () => {
                         </span>
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <Link 
+                        <Link
                           to={`/student/assessments/attempts/${att.id}/results`}
                           className="text-xs text-[#38bdf8] hover:text-[#93c5fd] font-semibold hover:underline"
                         >
@@ -882,7 +882,7 @@ export const S01StudentDashboard: React.FC = () => {
                       </span>
                     </td>
                     <td className="py-3.5 px-4 text-right">
-                      <button 
+                      <button
                         onClick={() => setSelectedAppDetail(app)}
                         className="text-xs text-[#38bdf8] hover:text-[#93c5fd] font-medium hover:underline inline-flex items-center gap-1 cursor-pointer"
                       >
@@ -938,7 +938,7 @@ export const S01StudentDashboard: React.FC = () => {
                   <p className="text-[11px] text-[#94a3b8]">Institutional Metric Computation Matrix (Provisional Demo Model)</p>
                 </div>
               </div>
-              <button 
+              <button
                 onClick={() => setShowCalcModal(false)}
                 className="w-7 h-7 rounded hover:bg-[#0c2448] flex items-center justify-center text-[#94a3b8] hover:text-white transition-colors cursor-pointer"
               >
@@ -1001,7 +1001,7 @@ export const S01StudentDashboard: React.FC = () => {
             </div>
 
             <div className="flex justify-end pt-1">
-              <button 
+              <button
                 onClick={() => setShowCalcModal(false)}
                 className="px-4 py-2 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold transition-colors cursor-pointer"
               >
@@ -1018,7 +1018,7 @@ export const S01StudentDashboard: React.FC = () => {
           <div className="bg-[#07172e] border border-[#1d4ed8]/50 rounded-xl max-w-md w-full p-6 shadow-2xl relative space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-[#122b4d]">
               <h3 className="text-sm font-bold text-white">Configure Target Career Role</h3>
-              <button 
+              <button
                 onClick={() => setShowRoleModal(false)}
                 className="w-7 h-7 rounded hover:bg-[#0c2448] flex items-center justify-center text-[#94a3b8] hover:text-white transition-colors cursor-pointer"
               >
@@ -1034,22 +1034,21 @@ export const S01StudentDashboard: React.FC = () => {
                 { name: 'Cloud Platform Engineer', sub: '5 Required Core Tracks' },
                 { name: 'Data Infrastructure Associate', sub: '4 Required Core Tracks' }
               ].map((role) => (
-                <label 
+                <label
                   key={role.name}
                   onClick={() => setTargetRole(role.name)}
-                  className={`p-3 rounded-lg border flex items-center justify-between cursor-pointer transition-all ${
-                    targetRole === role.name 
-                      ? 'bg-[#041124] border-[#2563eb]' 
-                      : 'bg-[#030d1a] border-[#10243e] opacity-75 hover:opacity-100'
-                  }`}
+                  className={`p-3 rounded-lg border flex items-center justify-between cursor-pointer transition-all ${targetRole === role.name
+                    ? 'bg-[#041124] border-[#2563eb]'
+                    : 'bg-[#030d1a] border-[#10243e] opacity-75 hover:opacity-100'
+                    }`}
                 >
                   <div className="flex items-center gap-2.5">
-                    <input 
-                      type="radio" 
-                      name="target_role" 
-                      checked={targetRole === role.name} 
+                    <input
+                      type="radio"
+                      name="target_role"
+                      checked={targetRole === role.name}
                       onChange={() => setTargetRole(role.name)}
-                      className="accent-[#2563eb]" 
+                      className="accent-[#2563eb]"
                     />
                     <div>
                       <p className="font-bold text-white text-xs">{role.name}</p>
@@ -1068,7 +1067,7 @@ export const S01StudentDashboard: React.FC = () => {
             </div>
 
             <div className="flex items-center justify-between pt-2 border-t border-[#122b4d]">
-              <Link 
+              <Link
                 to="/student/profile/edit"
                 onClick={() => setShowRoleModal(false)}
                 className="text-xs text-[#38bdf8] hover:underline"
@@ -1076,13 +1075,13 @@ export const S01StudentDashboard: React.FC = () => {
                 Full Profile Wizard →
               </Link>
               <div className="flex gap-2">
-                <button 
+                <button
                   onClick={() => setShowRoleModal(false)}
                   className="px-3 py-1.5 rounded-lg bg-[#0b2446] text-[#cbd5e1] hover:text-white text-xs font-medium cursor-pointer transition-colors"
                 >
                   Cancel
                 </button>
-                <button 
+                <button
                   onClick={() => setShowRoleModal(false)}
                   className="px-3.5 py-1.5 rounded-lg bg-[#2563eb] hover:bg-[#1d4ed8] text-white text-xs font-semibold cursor-pointer transition-colors"
                 >
@@ -1209,13 +1208,12 @@ export const S01StudentDashboard: React.FC = () => {
                 {selectedAppDetail.milestones.map((m) => (
                   <div
                     key={m.step}
-                    className={`p-2.5 rounded-lg border text-xs flex items-start gap-2.5 transition-colors ${
-                      m.completed
-                        ? 'bg-[#04182a] border-[#0d6e5c]/40 text-[#cbd5e1]'
-                        : m.current
+                    className={`p-2.5 rounded-lg border text-xs flex items-start gap-2.5 transition-colors ${m.completed
+                      ? 'bg-[#04182a] border-[#0d6e5c]/40 text-[#cbd5e1]'
+                      : m.current
                         ? 'bg-[#071d3a] border-[#2563eb] text-white shadow-sm'
                         : 'bg-[#030c17] border-[#0d1d33] text-[#64748b]'
-                    }`}
+                      }`}
                   >
                     <div className="mt-0.5">
                       {m.completed ? (

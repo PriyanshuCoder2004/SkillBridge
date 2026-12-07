@@ -28,7 +28,7 @@ import {
 } from 'lucide-react';
 import { useCompanyProfile } from '../../data/companyProfileData';
 import { useStudentProfile } from '../../data/studentProfileData';
-import { useOpportunities, Opportunity, updateOpportunity } from '../../data/opportunitiesData';
+import { useOpportunities, Opportunity, updateOpportunity, createOpportunityOnServer } from '../../data/opportunitiesData';
 import { useApplications, ApplicationItem } from '../../data/applicationsData';
 import { useCollaborationPrograms } from '../../data/collaborationData';
 
@@ -60,14 +60,14 @@ export const C01CompanyDashboard: React.FC = () => {
   const { user } = useAuth();
   const { profile: companyProfile, updateProfile } = useCompanyProfile();
   const { profile: studentProfile } = useStudentProfile();
-  const { opportunities, createOpportunity } = useOpportunities();
-  const { applications, addOrUpdate } = useApplications();
+  const { opportunities } = useOpportunities('COMPANY');
+  const { applications, addOrUpdate } = useApplications('COMPANY');
   const { eois: collabEOIs, updateEOIStatus } = useCollaborationPrograms();
 
-  const recruiterName = companyProfile.recruiterName || user?.companyProfile?.recruiterName || 'Sarah Jenkins';
-  const companyName = companyProfile.companyName || user?.companyProfile?.companyName || 'DataScale Systems';
-  const companyIndustry = companyProfile.industry || 'Enterprise Cloud & Data Telemetry';
-  const companyLocation = companyProfile.location || 'Boston, MA & Bangalore Hub';
+  const recruiterName = user?.companyProfile?.recruiterName || companyProfile.recruiterName || 'Recruiter';
+  const companyName = user?.companyProfile?.companyName || companyProfile.companyName || 'Company Partner';
+  const companyIndustry = companyProfile.industry || 'Technology & Engineering';
+  const companyLocation = companyProfile.location || 'Campus Partner Hub';
 
   // Preview Mode Switcher
   const [previewMode, setPreviewMode] = useState<PreviewMode>('active');
@@ -239,20 +239,20 @@ export const C01CompanyDashboard: React.FC = () => {
         ? 'Priority Dossier Shortlisted'
         : 'Dossier Under Technical Review';
 
-    // Map role consistently to the company's active opportunities or realistic role titles
-    const assignedOpp = displayOpportunities[index % displayOpportunities.length];
-    const candidateRole = assignedOpp ? assignedOpp.title : 'Junior Full-Stack Software Engineer (Intern to Associate)';
-    const refCode = `SB-2026-${companyPrefix}-${String(921 + index).padStart(4, '0')}`;
+    // Map role consistently to the candidate's actual applied role from PostgreSQL or opportunity fallback
+    const assignedOpp = displayOpportunities[index % Math.max(displayOpportunities.length, 1)];
+    const candidateRole = app.roleTitle || (assignedOpp ? assignedOpp.title : 'Junior Full-Stack Software Engineer (Intern to Associate)');
+    const refCode = app.refNumber || `SB-2026-${companyPrefix}-${String(921 + index).padStart(4, '0')}`;
 
     return {
       id: app.id,
       appRef: refCode,
       name,
       initials,
-      code: meta.code,
-      department: meta.department,
+      code,
+      department,
       cohort: meta.cohort,
-      cgpa: meta.cgpa,
+      cgpa,
       college: meta.college,
       role: candidateRole,
       appliedDate: app.appliedDate || `Oct 0${Math.min(9, index * 3 + 2)}, 2026`,
@@ -261,10 +261,7 @@ export const C01CompanyDashboard: React.FC = () => {
       statusDetail,
       category,
       matchScore: app.matchScore || (86 - index * 3),
-      resumeAttached:
-        index === 0 && app.resumeAttached && !app.resumeAttached.toLowerCase().includes('aarav')
-          ? app.resumeAttached
-          : meta.resume,
+      resumeAttached: app.resumeAttached || meta.resume,
       originalApp: app,
     };
   });
@@ -286,7 +283,7 @@ export const C01CompanyDashboard: React.FC = () => {
       companyName.toLowerCase().includes(e.companyName.toLowerCase())
   );
 
-  const handlePostOpportunity = (e: React.FormEvent) => {
+  const handlePostOpportunity = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!jobTitle.trim()) return;
 
@@ -296,19 +293,15 @@ export const C01CompanyDashboard: React.FC = () => {
         : `₹${compensation.trim()} / mo`
       : '₹35,000 / mo';
 
-    createOpportunity({
+    await createOpportunityOnServer({
       title: jobTitle.trim(),
-      companyName,
-      companyInitials: (companyName.replace(/[^A-Za-z]/g, '').slice(0, 2) || 'DS').toUpperCase(),
       type: engagementType,
-      deadline: deadline || 'Nov 30, 2026',
+      deadline: deadline || undefined,
       mode: workMode,
       compensation: formattedComp,
       location: companyLocation,
       skills: postSkills.length > 0 ? postSkills : ['Full-Stack Development', 'Problem Solving'],
       description: 'Active campus hiring requisition created via Employer Recruitment Portal.',
-      status: 'PENDING',
-      statusLabel: 'Pending TPO Review',
     });
 
     setIsPostModalOpen(false);

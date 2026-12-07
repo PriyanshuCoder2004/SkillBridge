@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { api, tokenStore } from '../api/client';
 
 export interface Opportunity {
   id: string;
@@ -21,6 +22,7 @@ export interface Opportunity {
   ref?: string;
   tier?: string;
   seats?: string;
+  applicantsCount?: number;
   breakdown: {
     skillOverlap: number;
     skillOverlapWeighted: number;
@@ -210,6 +212,211 @@ export const OPPORTUNITIES_CATALOG: Opportunity[] = [
 const STORAGE_KEY = 'skillbridge_opportunities';
 const EVENT_KEY = 'skillbridge_opportunities_updated';
 
+export function clearOpportunitiesCache(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    window.dispatchEvent(new Event(EVENT_KEY));
+  } catch {}
+}
+
+export function mapBackendOpportunity(o: any): Opportunity {
+  const companyName = o.company?.companyName || o.companyName || 'Campus Partner';
+  const rawStatus = String(o.status || 'APPROVED').toUpperCase();
+  const status: Opportunity['status'] =
+    rawStatus === 'PENDING_APPROVAL' || rawStatus === 'PENDING' || rawStatus === 'DRAFT'
+      ? 'PENDING'
+      : rawStatus === 'REJECTED'
+      ? 'REJECTED'
+      : 'APPROVED';
+
+  const statusLabel =
+    status === 'PENDING'
+      ? 'Pending TPO Review'
+      : status === 'REJECTED'
+      ? 'Rejected / Revision'
+      : 'Approved & Active';
+
+  const rawType = String(o.type || '').toUpperCase();
+  const type =
+    rawType === 'INTERNSHIP'
+      ? 'Campus Internship · 6 Months'
+      : rawType === 'LIVE_PROJECT'
+      ? 'Sponsored Capstone · 4 Months'
+      : rawType === 'APPRENTICESHIP'
+      ? 'Apprenticeship · 6 Months'
+      : 'Graduate Full-Time · 12 Months';
+
+  const rawMode = String(o.workMode || o.mode || 'HYBRID').toUpperCase();
+  const mode =
+    rawMode === 'REMOTE'
+      ? 'Remote Co-Op'
+      : rawMode === 'ON_SITE' || rawMode === 'ON-CAMPUS'
+      ? 'On-Campus'
+      : 'Hybrid';
+
+  const skills: string[] = Array.isArray(o.requiredSkills) && o.requiredSkills.length > 0
+    ? o.requiredSkills.map((rs: any) => rs.skillName || rs.skill?.name).filter(Boolean)
+    : Array.isArray(o.skills) && o.skills.length > 0
+    ? o.skills
+    : ['React.js', 'Node.js', 'SQL'];
+
+  const matchScore = o.matchResult?.matchScore ?? o.matchScore ?? 78;
+
+  return {
+    id: o.id,
+    title: o.title,
+    companyName,
+    companyInitials: companyName.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || 'CO',
+    type,
+    mode,
+    location: o.location || o.company?.headquarters || 'Campus Drive',
+    deadline: o.deadline
+      ? new Date(o.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+      : 'Nov 30, 2026',
+    compensation: o.stipendSalary || o.compensation || 'Competitive',
+    matchScore: Math.round(matchScore),
+    isBookmarked: Boolean(o.isBookmarked),
+    description: o.description || 'Verified institutional opportunity.',
+    skills,
+    status,
+    statusLabel,
+    dept:
+      Array.isArray(o.allowedDepartments) && o.allowedDepartments.length > 0
+        ? o.allowedDepartments.join(', ')
+        : 'All Engineering Branches',
+    cgpaCutoff: o.minCgpa ?? 7.0,
+    ref: `OPP-${String(o.id).slice(0, 8).toUpperCase()}`,
+    tier: 'Verified Campus Partner',
+    seats: `${o.openings || 1} Opening${(o.openings || 1) > 1 ? 's' : ''}`,
+    applicantsCount: typeof o.applicationCount === 'number' ? o.applicationCount : (o._count?.applications ?? 0),
+    breakdown: {
+      skillOverlap: Math.round(matchScore),
+      skillOverlapWeighted: Math.round(matchScore * 0.5),
+      diagnosticAlignment: Math.round(matchScore),
+      diagnosticAlignmentWeighted: Math.round(matchScore * 0.3),
+      eligibilityScore: o.matchResult?.isEligible === false ? 40 : 90,
+      eligibilityScoreWeighted: o.matchResult?.isEligible === false ? 8 : 18,
+    },
+    details: {
+      skillDetails: `Required: ${skills.join(', ')}`,
+      diagnosticDetails: o.matchResult?.ineligibilityReasons?.length
+        ? o.matchResult.ineligibilityReasons.join('; ')
+        : 'Curriculum & assessment alignment evaluated live.',
+      eligibilityDetails: `Min CGPA ${o.minCgpa ?? 6.5} · Verified Student Standing`,
+    },
+  };
+}
+
+export async function syncOpportunitiesFromBackend(_role?: string): Promise<Opportunity[]> {
+  try {
+    const res = await api.get<{ opportunities: any[] }>('/opportunities');
+    if (res.success && Array.isArray(res.data?.opportunities)) {
+      const mapped = res.data.opportunities.map(mapBackendOpportunity);
+      saveOpportunities(mapped);
+      return mapped;
+    }
+  } catch (err) {
+    console.warn('Opportunities backend sync failed:', err);
+  }
+  return getStoredOpportunities();
+}
+
+export async function createOpportunityOnServer(payload: {
+  title: string;
+  type: string;
+  mode: string;
+  location?: string;
+  deadline?: string;
+  compensation?: string;
+  description?: string;
+  skills?: string[];
+  cgpaCutoff?: number;
+  allowedDepartments?: string[];
+}): Promise<{ success: boolean; opportunity?: Opportunity; error?: string }> {
+  const res = await api.post<{ opportunity: any }>('/opportunities', {
+    title: payload.title,
+    type: payload.type,
+    workMode: payload.mode,
+    location: payload.location,
+    deadline: payload.deadline,
+    stipendSalary: payload.compensation,
+    description: payload.description,
+    skills: payload.skills,
+    minCgpa: payload.cgpaCutoff,
+    allowedDepartments: payload.allowedDepartments,
+  });
+
+  if (res.success && res.data?.opportunity) {
+    const mapped = mapBackendOpportunity(res.data.opportunity);
+    const current = getStoredOpportunities();
+    saveOpportunities([mapped, ...current.filter((o) => o.id !== mapped.id)]);
+    return { success: true, opportunity: mapped };
+  }
+
+  return {
+    success: false,
+    error: res.error?.message || 'Failed to publish opportunity to PostgreSQL.',
+  };
+}
+
+export async function updateOpportunityOnServer(
+  id: string,
+  payload: Partial<{
+    title: string;
+    type: string;
+    mode: string;
+    location: string;
+    deadline: string;
+    compensation: string;
+    description: string;
+    skills: string[];
+    cgpaCutoff: number;
+  }>
+): Promise<{ success: boolean; opportunity?: Opportunity; error?: string }> {
+  const res = await api.put<{ opportunity: any }>(`/opportunities/${id}`, {
+    title: payload.title,
+    type: payload.type,
+    workMode: payload.mode,
+    location: payload.location,
+    deadline: payload.deadline,
+    stipendSalary: payload.compensation,
+    description: payload.description,
+    skills: payload.skills,
+    minCgpa: payload.cgpaCutoff,
+  });
+
+  if (res.success && res.data?.opportunity) {
+    const mapped = mapBackendOpportunity(res.data.opportunity);
+    updateOpportunity(id, mapped);
+    return { success: true, opportunity: mapped };
+  }
+
+  return {
+    success: false,
+    error: res.error?.message || 'Failed to update opportunity in PostgreSQL.',
+  };
+}
+
+export async function reviewOpportunityOnServer(
+  id: string,
+  decision: 'APPROVED' | 'REJECTED',
+  remarks?: string
+): Promise<{ success: boolean; error?: string }> {
+  const endpoint = decision === 'APPROVED' ? `/opportunities/${id}/approve` : `/opportunities/${id}/reject`;
+  const res = await api.post(endpoint, { remarks });
+  if (res.success) {
+    updateOpportunity(id, {
+      status: decision,
+      statusLabel: decision === 'APPROVED' ? 'Approved & Active' : 'Rejected / Revision',
+    });
+    return { success: true };
+  }
+  return {
+    success: false,
+    error: res.error?.message || 'Failed to persist opportunity governance decision.',
+  };
+}
+
 export function getStoredOpportunities(): Opportunity[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -312,13 +519,17 @@ export function updateOpportunity(id: string, updates: Partial<Opportunity>): Op
   return updatedOpp;
 }
 
-export function useOpportunities() {
+export function useOpportunities(scopeRole?: string) {
   const [opportunities, setOpportunities] = useState<Opportunity[]>(getStoredOpportunities);
 
   useEffect(() => {
     const sync = () => {
       setOpportunities(getStoredOpportunities());
     };
+
+    if (tokenStore.get() || scopeRole === 'PUBLIC') {
+      syncOpportunitiesFromBackend(scopeRole);
+    }
 
     window.addEventListener(EVENT_KEY, sync);
     window.addEventListener('storage', sync);
@@ -327,7 +538,7 @@ export function useOpportunities() {
       window.removeEventListener(EVENT_KEY, sync);
       window.removeEventListener('storage', sync);
     };
-  }, []);
+  }, [scopeRole]);
 
   const createOpportunity = (opp: Partial<Opportunity>) => {
     return addOpportunity(opp);

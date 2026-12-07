@@ -22,7 +22,7 @@ import {
   X
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
-import { ApplicationItem, useApplications } from '../../data/applicationsData';
+import { ApplicationItem, useApplications, syncApplicationsFromBackend } from '../../data/applicationsData';
 import { useStudentProfile } from '../../data/studentProfileData';
 
 export const S11MyApplications: React.FC = () => {
@@ -30,7 +30,7 @@ export const S11MyApplications: React.FC = () => {
   const requestedApp = searchParams.get('app');
   const { profile: studentProfile } = useStudentProfile();
 
-  const { applications, addOrUpdate } = useApplications();
+  const { applications, addOrUpdate } = useApplications('STUDENT');
 
   // Review state switcher
   const [designState, setDesignState] = useState<'default' | 'alert' | 'skeleton' | 'empty'>('default');
@@ -68,8 +68,9 @@ export const S11MyApplications: React.FC = () => {
   const handleWithdraw = async () => {
     try {
       await apiClient.post(`/applications/${activeApp.id}/withdraw`);
+      await syncApplicationsFromBackend('STUDENT');
     } catch (e) {
-      console.log('Simulated withdraw:', e);
+      console.log('Withdraw err:', e);
     }
     if (activeApp) {
       addOrUpdate({

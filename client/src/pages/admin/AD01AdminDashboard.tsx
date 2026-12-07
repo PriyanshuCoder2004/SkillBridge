@@ -33,7 +33,7 @@ import {
   Download,
   RotateCcw
 } from 'lucide-react';
-import { useOpportunities, updateOpportunity } from '../../data/opportunitiesData';
+import { useOpportunities, reviewOpportunityOnServer } from '../../data/opportunitiesData';
 import { useApplications } from '../../data/applicationsData';
 import { useCompanyProfile } from '../../data/companyProfileData';
 import { useStudentProfile } from '../../data/studentProfileData';
@@ -96,8 +96,8 @@ export const AD01AdminDashboard: React.FC = () => {
   const collegeName = adminProfile.collegeName || 'Sagar Institute Of Science & Technology';
 
   // Live real-time stores
-  const { opportunities } = useOpportunities();
-  const { applications, resetApplications } = useApplications();
+  const { opportunities } = useOpportunities('COLLEGE_ADMIN');
+  const { applications, resetApplications } = useApplications('COLLEGE_ADMIN');
   const { profile: companyProfile, updateProfile: updateCompanyProfile } = useCompanyProfile();
   const { profile: studentProfile } = useStudentProfile();
   const {
@@ -338,24 +338,15 @@ export const AD01AdminDashboard: React.FC = () => {
 
     if (selectedReviewItem.category === 'opportunities' && selectedReviewItem.oppId) {
       if (adminDecision === 'approve') {
-        updateOpportunity(selectedReviewItem.oppId, {
-          status: 'APPROVED',
-          statusLabel: 'Approved & Active',
-        });
+        reviewOpportunityOnServer(selectedReviewItem.oppId, 'APPROVED', 'Approved via College Admin Governance Queue');
         toastMessage = `Approved and published opportunity "${selectedReviewItem.title}" to student campus catalog!`;
         statusLabel = 'Catalog Published';
       } else if (adminDecision === 'request_changes') {
-        updateOpportunity(selectedReviewItem.oppId, {
-          status: 'PENDING',
-          statusLabel: `Changes Requested: ${feedbackReason}`,
-        });
+        reviewOpportunityOnServer(selectedReviewItem.oppId, 'REJECTED', `Changes Requested: ${feedbackReason}`);
         toastMessage = `Requested changes for "${selectedReviewItem.title}" (${feedbackReason}). Partner notified.`;
         statusLabel = 'Revision Requested';
       } else {
-        updateOpportunity(selectedReviewItem.oppId, {
-          status: 'REJECTED',
-          statusLabel: `Declined: ${feedbackReason}`,
-        });
+        reviewOpportunityOnServer(selectedReviewItem.oppId, 'REJECTED', `Declined: ${feedbackReason}`);
         toastMessage = `Declined requisition "${selectedReviewItem.title}". Partner notified.`;
         statusLabel = 'Requisition Declined';
       }

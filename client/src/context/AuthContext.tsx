@@ -1,11 +1,25 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { User, ApiResponse } from '../types/auth';
 import { api, tokenStore } from '../api/client';
-import { saveFacultyProfile } from '../data/facultyProfileData';
+import { saveFacultyProfile, syncFacultyProfileFromBackend } from '../data/facultyProfileData';
+import { syncAdminProfileFromBackend } from '../data/adminProfileData';
+import { syncCollaborationsFromBackend } from '../data/collaborationData';
 import {
   syncStudentProfileFromAuthUser,
   clearStudentProfileCache,
 } from '../data/studentProfileData';
+import {
+  syncCompanyProfileFromAuthUser,
+  clearCompanyProfileCache,
+} from '../data/companyProfileData';
+import {
+  syncOpportunitiesFromBackend,
+  clearOpportunitiesCache,
+} from '../data/opportunitiesData';
+import {
+  syncApplicationsFromBackend,
+  clearApplicationsCache,
+} from '../data/applicationsData';
 
 interface AuthContextType {
   user: User | null;
@@ -38,6 +52,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setUser(res.data.user);
         if (res.data.user.role === 'STUDENT') {
           syncStudentProfileFromAuthUser(res.data.user);
+        } else if (res.data.user.role === 'COMPANY') {
+          syncCompanyProfileFromAuthUser(res.data.user);
+        } else if (res.data.user.role === 'ACADEMICIAN') {
+          syncFacultyProfileFromBackend();
+        } else if (res.data.user.role === 'COLLEGE_ADMIN') {
+          syncAdminProfileFromBackend();
+        }
+        syncOpportunitiesFromBackend(res.data.user.role);
+        syncCollaborationsFromBackend();
+        if (res.data.user.role !== 'ACADEMICIAN') {
+          syncApplicationsFromBackend(res.data.user.role);
         }
       } else {
         tokenStore.clear();
@@ -81,6 +106,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 setUser(meJson.data.user);
                 if (meJson.data.user.role === 'STUDENT') {
                   syncStudentProfileFromAuthUser(meJson.data.user);
+                } else if (meJson.data.user.role === 'COMPANY') {
+                  syncCompanyProfileFromAuthUser(meJson.data.user);
+                } else if (meJson.data.user.role === 'ACADEMICIAN') {
+                  syncFacultyProfileFromBackend();
+                } else if (meJson.data.user.role === 'COLLEGE_ADMIN') {
+                  syncAdminProfileFromBackend();
+                }
+                syncOpportunitiesFromBackend(meJson.data.user.role);
+                syncCollaborationsFromBackend();
+                if (meJson.data.user.role !== 'ACADEMICIAN') {
+                  syncApplicationsFromBackend(meJson.data.user.role);
                 }
               }
             }
@@ -117,11 +153,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             employeeCode: res.data.user.academicianProfile?.employeeId || 'FAC-2026-ENG',
             title: res.data.user.academicianProfile?.designation || 'Assistant Professor',
           });
+          syncFacultyProfileFromBackend();
+        }
+        if (res.data.user.role === 'COLLEGE_ADMIN') {
+          syncAdminProfileFromBackend();
         }
         if (res.data.user.role === 'STUDENT') {
+          clearCompanyProfileCache();
           syncStudentProfileFromAuthUser(res.data.user);
+        } else if (res.data.user.role === 'COMPANY') {
+          clearStudentProfileCache();
+          syncCompanyProfileFromAuthUser(res.data.user);
         } else {
           clearStudentProfileCache();
+          clearCompanyProfileCache();
+        }
+        syncOpportunitiesFromBackend(res.data.user.role);
+        syncCollaborationsFromBackend();
+        if (res.data.user.role !== 'ACADEMICIAN') {
+          syncApplicationsFromBackend(res.data.user.role);
         }
         setIsLoading(false);
         return { success: true, user: res.data.user };
@@ -150,6 +200,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       tokenStore.clear();
       clearStudentProfileCache();
+      clearCompanyProfileCache();
+      clearOpportunitiesCache();
+      clearApplicationsCache();
       setAccessToken(null);
       setUser(null);
       setIsLoading(false);

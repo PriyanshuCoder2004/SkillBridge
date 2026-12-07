@@ -18,8 +18,9 @@ import {
   AlertTriangle,
   X
 } from 'lucide-react';
-import { useOpportunities } from '../../data/opportunitiesData';
+import { useOpportunities, syncOpportunitiesFromBackend } from '../../data/opportunitiesData';
 import { useCompanyProfile } from '../../data/companyProfileData';
+import { api, tokenStore } from '../../api/client';
 
 interface CompanyOpp {
   id: string;
@@ -37,7 +38,7 @@ interface CompanyOpp {
 
 export const C03CompanyOpportunityList: React.FC = () => {
   const navigate = useNavigate();
-  const { opportunities } = useOpportunities();
+  const { opportunities } = useOpportunities('COMPANY');
   const { profile: companyProfile } = useCompanyProfile();
 
   // Design review filter state
@@ -61,7 +62,7 @@ export const C03CompanyOpportunityList: React.FC = () => {
       type: opp.type,
       status: isPaused ? 'CLOSED' : opp.status === 'PENDING' ? 'PENDING_APPROVAL' : 'APPROVED',
       statusLabel: isPaused ? 'Paused / Closed' : opp.status === 'PENDING' ? 'Pending TPO Approval' : 'Active / Approved',
-      applicantsCount: 6,
+      applicantsCount: opp.applicantsCount ?? 0,
       matchRange: `${Math.max(opp.matchScore - 6, 65)}% – ${Math.min(opp.matchScore + 8, 96)}%`,
       deadline: opp.deadline,
       stipend: opp.compensation,
@@ -99,10 +100,19 @@ export const C03CompanyOpportunityList: React.FC = () => {
   });
 
   const togglePause = (opp: CompanyOpp) => {
+    const nextPaused = !pausedIds.includes(opp.id);
     setPausedIds(prev =>
       prev.includes(opp.id) ? prev.filter(id => id !== opp.id) : [...prev, opp.id]
     );
     setPauseModalOpp(null);
+    if (tokenStore.get()) {
+      api
+        .patch(`/opportunities/${opp.id}/status`, {
+          status: nextPaused ? 'CLOSED' : 'APPROVED',
+        })
+        .then(() => syncOpportunitiesFromBackend('COMPANY'))
+        .catch((err) => console.warn('Opportunity pause/reopen PostgreSQL update error:', err));
+    }
   };
 
   return (

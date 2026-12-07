@@ -15,7 +15,7 @@ import {
   ChevronLeft
 } from 'lucide-react';
 import { useStudentProfile } from '../../data/studentProfileData';
-import { useApplications, ApplicationItem } from '../../data/applicationsData';
+import { useApplications, ApplicationItem, updateApplicationStatusOnServer } from '../../data/applicationsData';
 
 interface PipelineCandidate {
   id: string;
@@ -30,7 +30,7 @@ interface PipelineCandidate {
 
 export const C09RecruitmentPipeline: React.FC = () => {
   const { profile: studentProfile } = useStudentProfile();
-  const { applications, addOrUpdate } = useApplications();
+  const { applications, addOrUpdate } = useApplications('COMPANY');
   const [searchQuery, setSearchQuery] = useState('');
   const [showToast, setShowToast] = useState<string | null>(null);
 
@@ -248,6 +248,7 @@ export const C09RecruitmentPipeline: React.FC = () => {
       status: newStatus,
       statusLabel: newLabel,
     });
+    updateApplicationStatusOnServer(targetCandidate.originalApp.id, newStage);
     triggerToast(`Moved ${targetCandidate.name} to "${newLabel}" stage`);
   };
 

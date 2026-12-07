@@ -14,8 +14,14 @@ import applicationsRoutes from './modules/applications/applications.routes.js';
 import companyRoutes from './modules/company/company.routes.js';
 import documentsRoutes from './modules/documents/documents.routes.js';
 import { aiRoutes } from './modules/ai/ai.routes.js';
+import adminRoutes from './modules/admin/admin.routes.js';
+import academicianRoutes from './modules/academician/academician.routes.js';
+import collaborationsRoutes from './modules/collaborations/collaborations.routes.js';
 
 export const app = express();
+
+// Trust HTTPS reverse proxy (Render / Vercel) for secure cookies & client IP
+app.set('trust proxy', 1);
 
 // Security Headers
 app.use(helmet());
@@ -45,6 +51,9 @@ app.use('/api/v1/applications', applicationsRoutes);
 app.use('/api/v1/company', companyRoutes);
 app.use('/api/v1/documents', documentsRoutes);
 app.use('/api/v1/ai', aiRoutes);
+app.use('/api/v1/admin', adminRoutes);
+app.use('/api/v1/academician', academicianRoutes);
+app.use('/api/v1/collaborations', collaborationsRoutes);
 
 // Global Error Handler
 app.use(errorHandler);

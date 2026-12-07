@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { getStoredCompanyProfile, saveCompanyProfile } from './companyProfileData';
 import { getStoredOpportunities } from './opportunitiesData';
+import { api, tokenStore } from '../api/client';
 
 export interface PartnerDocument {
   name: string;
@@ -361,7 +362,27 @@ export function updatePartnerStatus(
   });
 
   savePartners(nextList);
+  if (tokenStore.get()) {
+    api
+      .patch(`/admin/partners/${partnerId}/status`, { status: newStatus, notes: _notes })
+      .then(() => syncPartnersFromBackend())
+      .catch((err) => console.warn('Partner status PostgreSQL update error:', err));
+  }
   return updatedPartner;
+}
+
+export async function syncPartnersFromBackend(): Promise<IndustryPartner[]> {
+  if (!tokenStore.get()) return getStoredPartners();
+  try {
+    const res = await api.get<{ partners: IndustryPartner[] }>('/admin/partners');
+    if (res.success && Array.isArray(res.data?.partners) && res.data.partners.length > 0) {
+      savePartners(res.data.partners);
+      return res.data.partners;
+    }
+  } catch (err) {
+    console.warn('Partners backend sync skipped:', err);
+  }
+  return getStoredPartners();
 }
 
 export function addPartner(
@@ -393,6 +414,12 @@ export function addPartner(
 
   const nextList = [partner, ...current];
   savePartners(nextList);
+  if (tokenStore.get()) {
+    api
+      .post('/admin/partners', newPartner)
+      .then(() => syncPartnersFromBackend())
+      .catch((err) => console.warn('Partner PostgreSQL create error:', err));
+  }
   return partner;
 }
 
@@ -447,6 +474,10 @@ export function useIndustryPartners() {
     const sync = () => {
       setPartners(getStoredPartners());
     };
+
+    if (tokenStore.get()) {
+      syncPartnersFromBackend();
+    }
 
     window.addEventListener(EVENT_KEY, sync);
     window.addEventListener('skillbridge_company_profile_updated', sync);

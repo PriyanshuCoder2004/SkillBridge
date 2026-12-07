@@ -232,6 +232,14 @@ model AcademicianProfile {
   qualification          String?
   researchInterests      String[]
   collaborationInterests String[]
+  officeLocation         String?
+  advisingHours          String?
+  bio                    String?
+  tenuredStatus          String?
+  joinedYear             String?
+  qualifications         Json?
+  coursesTaught          Json?
+  externalProfiles       Json?
   createdAt              DateTime               @default(now())
   updatedAt              DateTime               @updatedAt
 
@@ -259,9 +267,11 @@ model CollegeAdminProfile {
   id          String   @id @default(uuid())
   userId      String   @unique
   fullName    String
-  designation String
-  officePhone String?
-  createdAt   DateTime @default(now())
+  designation    String
+  officePhone    String?
+  officeLocation String?
+  academicTerm   String?
+  createdAt      DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -619,6 +629,8 @@ model Application {
   consentTextVersion     String
   consentGrantedAt       DateTime                   @default(now())
   recruiterNotes         String?
+  tpoClearance           String                     @default("CLEARED")
+  tpoRemarks             String?
   createdAt              DateTime                   @default(now())
   updatedAt              DateTime                   @updatedAt
 
@@ -710,6 +722,14 @@ model CollaborationProgram {
   description           String
   prerequisites         String?
   durationWeeks         Int?
+  department            String?
+  stipendOrHonorarium   String?
+  seatsTotal            Int                    @default(4)
+  seatsFilled           Int                    @default(0)
+  deadline              DateTime?
+  location              String?
+  objectives            String[]
+  contactEmail          String?
   status                CollaborationStatus    @default(PENDING_APPROVAL)
   createdAt             DateTime               @default(now())
 
@@ -728,9 +748,10 @@ model ExpressionOfInterest {
   id            String               @id @default(uuid())
   programId     String
   academicianId String
-  statement     String
-  status        EoiStatus            @default(SUBMITTED)
-  createdAt     DateTime             @default(now())
+  statement       String
+  status          EoiStatus            @default(SUBMITTED)
+  companyFeedback String?
+  createdAt       DateTime             @default(now())
 
   program       CollaborationProgram @relation(fields: [programId], references: [id], onDelete: Cascade)
   academician   AcademicianProfile   @relation(fields: [academicianId], references: [id], onDelete: Cascade)
@@ -827,4 +848,68 @@ model InAppNotification {
   createdAt DateTime         @default(now())
 
   user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ----------------------------------------------------
+// 10. Academician Mentorship, Milestones & Inquiries
+// ----------------------------------------------------
+
+model MentorshipLog {
+  id                   String   @id @default(uuid())
+  collegeId            String
+  academicianId        String?
+  studentRoll          String
+  studentName          String
+  department           String
+  dateLabel            String
+  durationMinutes      Int
+  meetingFormat        String   @default("IN_PERSON_OFFICE")
+  topic                String
+  summary              String
+  actionItems          String[]
+  followUpDate         String?
+  facultyName          String
+  confidentialityLevel String   @default("STANDARD_ACADEMIC")
+  createdAt            DateTime @default(now())
+}
+
+model ProjectMilestone {
+  id              String   @id @default(uuid())
+  collegeId       String
+  academicianId   String?
+  studentRoll     String
+  studentName     String
+  courseCode      String
+  courseName      String
+  title           String
+  description     String
+  deliverables    Json
+  submittedDate   String
+  status          String   @default("PENDING_REVIEW")
+  statusLabel     String   @default("Pending Review")
+  grade           Int?
+  feedbackRemarks String?
+  reviewedDate    String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model AcademicInquiry {
+  id               String   @id @default(uuid())
+  collegeId        String
+  studentRoll      String
+  studentName      String
+  department       String
+  academicYear     String
+  title            String
+  inquiryType      String
+  inquiryTypeLabel String
+  details          String
+  submittedDate    String
+  status           String   @default("PENDING_FACULTY_ACTION")
+  statusLabel      String   @default("Pending Faculty Endorsement")
+  facultyRemarks   String?
+  respondedDate    String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 }

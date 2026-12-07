@@ -22,7 +22,7 @@ export const C05CompanyOpportunityDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const opp = getOpportunityById(id || '');
-  const { applications } = useApplications();
+  const { applications } = useApplications('COMPANY');
 
   // Opportunity metadata
   const title = opp?.title || 'Junior Full-Stack Software Engineer (Intern to Associate)';

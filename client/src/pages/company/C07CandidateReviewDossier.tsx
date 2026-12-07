@@ -25,14 +25,14 @@ import {
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { useStudentProfile } from '../../data/studentProfileData';
-import { useApplications } from '../../data/applicationsData';
+import { useApplications, updateApplicationStatusOnServer } from '../../data/applicationsData';
 import { CLOUDINARY_CONFIG } from '../../data/documentsData';
 
 export const C07CandidateReviewDossier: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { profile: studentProfile } = useStudentProfile();
-  const { applications, addOrUpdate } = useApplications();
+  const { applications, addOrUpdate } = useApplications('COMPANY');
 
   // Cohort applicant profiles directory
   const cohortApplicantMeta = [
@@ -356,15 +356,14 @@ export const C07CandidateReviewDossier: React.FC = () => {
 
   const handleStatusChange = async (newStatus: string) => {
     setStatus(newStatus);
-    try {
-      await apiClient.patch(`/applications/${targetApp?.id || id || 'app-001'}/status`, { status: newStatus });
-    } catch (e) {
-      console.log('Simulated status update:', e);
+    const appIdToUpdate = targetApp?.id || id;
+    if (appIdToUpdate) {
+      await updateApplicationStatusOnServer(appIdToUpdate, newStatus);
     }
     if (targetApp) {
       addOrUpdate({
         ...targetApp,
-        status: newStatus === 'INTERVIEW' ? 'INTERVIEW' : newStatus === 'REJECTED' ? 'NOT_SELECTED' : 'UNDER_REVIEW',
+        status: newStatus === 'INTERVIEW' ? 'INTERVIEW' : newStatus === 'REJECTED' ? 'NOT_SELECTED' : newStatus === 'SHORTLISTED' ? 'SHORTLISTED' : 'UNDER_REVIEW',
         statusLabel:
           newStatus === 'INTERVIEW'
             ? 'Interview Scheduled'
@@ -375,7 +374,7 @@ export const C07CandidateReviewDossier: React.FC = () => {
             : 'Shortlisted',
       });
     }
-    triggerToast(`Candidate status updated to ${newStatus}`);
+    triggerToast(`Candidate status saved to PostgreSQL (${newStatus})`);
   };
 
   const handleDownloadResume = () => {

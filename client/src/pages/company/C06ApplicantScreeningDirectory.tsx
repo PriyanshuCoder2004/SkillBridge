@@ -17,7 +17,7 @@ import {
   Video
 } from 'lucide-react';
 import { useStudentProfile } from '../../data/studentProfileData';
-import { useApplications } from '../../data/applicationsData';
+import { useApplications, updateApplicationStatusOnServer } from '../../data/applicationsData';
 
 interface CandidateApplicant {
   id: string;
@@ -40,7 +40,7 @@ export const C06ApplicantScreeningDirectory: React.FC = () => {
   const stageParam = searchParams.get('stage') as any;
 
   const { profile: studentProfile } = useStudentProfile();
-  const { applications, addOrUpdate } = useApplications();
+  const { applications, addOrUpdate } = useApplications('COMPANY');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [stageFilter, setStageFilter] = useState<'ALL' | 'SHORTLISTED' | 'INTERVIEW' | 'UNDER_REVIEW' | 'REJECTED'>(
@@ -284,15 +284,26 @@ export const C06ApplicantScreeningDirectory: React.FC = () => {
     };
   });
 
-  const updateCandidateStatus = (cId: string, newStatus: CandidateApplicant['status']) => {
+  const updateCandidateStatus = async (cId: string, newStatus: CandidateApplicant['status']) => {
     const appIndex = candidates.findIndex(c => c.id === cId || c.studentId === cId);
     if (appIndex >= 0 && applications[appIndex]) {
       const targetApp = applications[appIndex];
+      const backendStatus =
+        newStatus === 'INTERVIEW'
+          ? 'INTERVIEW'
+          : newStatus === 'REJECTED'
+          ? 'REJECTED'
+          : newStatus === 'SHORTLISTED'
+          ? 'SHORTLISTED'
+          : 'UNDER_REVIEW';
+
       const updatedStatus =
         newStatus === 'INTERVIEW'
           ? 'INTERVIEW'
           : newStatus === 'REJECTED'
           ? 'NOT_SELECTED'
+          : newStatus === 'SHORTLISTED'
+          ? 'SHORTLISTED'
           : 'UNDER_REVIEW';
 
       const updatedLabel =
@@ -309,6 +320,8 @@ export const C06ApplicantScreeningDirectory: React.FC = () => {
         status: updatedStatus as any,
         statusLabel: updatedLabel,
       });
+
+      await updateApplicationStatusOnServer(targetApp.id, backendStatus);
     }
   };
 

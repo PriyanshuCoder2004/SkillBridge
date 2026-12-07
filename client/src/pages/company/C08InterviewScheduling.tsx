@@ -15,19 +15,19 @@ import {
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { useStudentProfile } from '../../data/studentProfileData';
-import { useApplications } from '../../data/applicationsData';
+import { useApplications, scheduleInterviewOnServer } from '../../data/applicationsData';
 
 export const C08InterviewScheduling: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { profile: studentProfile } = useStudentProfile();
-  const { applications, addOrUpdate } = useApplications();
+  const { applications, addOrUpdate } = useApplications('COMPANY');
 
   const paramName = searchParams.get('name');
   const paramStudentId = searchParams.get('studentId');
 
-  const studentId = paramStudentId || studentProfile.studentId || '2022CS045';
-  const candidateName = paramName || studentProfile.fullName || 'Shikhaa Nagar';
+  const studentId = paramStudentId || studentProfile.studentId || '';
+  const candidateName = paramName || studentProfile.fullName || 'Candidate';
 
   const [roundType, setRoundType] = useState('technical');
   const [scheduledDate, setScheduledDate] = useState('2026-10-28');
@@ -46,22 +46,26 @@ export const C08InterviewScheduling: React.FC = () => {
   const handleSchedule = async () => {
     setIsSubmitting(true);
     try {
-      await apiClient.post(`/applications/${studentId}/interview`, {
-        roundType,
-        scheduledAt: `${scheduledDate}T${scheduledTime}:00Z`,
-        durationMinutes: parseInt(duration, 10),
-        meetingUrl: locationType === 'video' || locationType === 'hybrid' ? meetingUrl : undefined,
-        location: campusVenue,
-        notes: instructions,
-      });
-
       const targetApp =
-        applications.find(a => a.id === studentId || a.refNumber?.includes(studentId)) ||
-        (candidateName.toLowerCase().includes('shikhaa') || candidateName.toLowerCase().includes((studentProfile.fullName || '').toLowerCase())
-          ? applications[0]
-          : applications.find(a => a.status === 'INTERVIEW') || applications[0]);
+        applications.find(
+          (a) =>
+            a.id === studentId ||
+            a.studentId === studentId ||
+            a.studentRoll === studentId ||
+            a.refNumber?.includes(studentId) ||
+            (candidateName && a.studentName?.toLowerCase() === candidateName.toLowerCase())
+        ) || applications[0];
 
       if (targetApp) {
+        await scheduleInterviewOnServer(targetApp.id, {
+          scheduledAt: `${scheduledDate}T${scheduledTime}:00Z`,
+          durationMinutes: parseInt(duration, 10),
+          mode: locationType,
+          meetingUrl: locationType === 'video' || locationType === 'hybrid' ? meetingUrl : undefined,
+          location: campusVenue,
+          instructions,
+        });
+
         addOrUpdate({
           ...targetApp,
           status: 'INTERVIEW',
@@ -74,7 +78,7 @@ export const C08InterviewScheduling: React.FC = () => {
         });
       }
     } catch (e) {
-      console.log('Simulated interview dispatch:', e);
+      console.log('Interview dispatch error:', e);
     } finally {
       setIsSubmitting(false);
       setIsSuccess(true);

@@ -25,7 +25,7 @@ import { Opportunity, useOpportunities, OPPORTUNITIES_CATALOG } from '../../data
 
 export const S08OpportunitySearch: React.FC = () => {
   const navigate = useNavigate();
-  const { opportunities: storedOpportunities } = useOpportunities();
+  const { opportunities: storedOpportunities } = useOpportunities('STUDENT');
 
   // Design review state switcher
   const [designState, setDesignState] = useState<'default' | 'filtered' | 'loading' | 'empty'>('default');
@@ -51,54 +51,11 @@ export const S08OpportunitySearch: React.FC = () => {
   useEffect(() => {
     const visibleOpps = storedOpportunities.filter(o => o.status === 'APPROVED' || !o.status);
     setOpportunities(visibleOpps);
-  }, [storedOpportunities]);
-
-  // Attempt to fetch from backend if available
-  useEffect(() => {
-    async function fetchOpportunities() {
-      try {
-        const res = await apiClient.get<any>('/opportunities');
-        if (res.data?.opportunities && res.data.opportunities.length > 0) {
-          const backendList = res.data.opportunities.map((o: any) => ({
-            id: o.id,
-            title: o.title,
-            companyName: o.company?.companyName || 'Campus Partner',
-            companyInitials: (o.company?.companyName || 'CP').substring(0, 2).toUpperCase(),
-            type: o.type === 'INTERNSHIP' ? 'Campus Internship · 6 Months' : 'Graduate Full-Time · 12 Months',
-            mode: o.workMode === 'HYBRID' ? 'Hybrid' : o.workMode === 'REMOTE' ? 'Remote Co-Op' : 'On-Campus',
-            location: o.location || 'Campus Drive',
-            deadline: new Date(o.deadline).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
-            compensation: o.stipendSalary || 'Competitive',
-            matchScore: o.matchScore || 75,
-            isBookmarked: false,
-            description: o.description || 'Verified campus recruitment opportunity.',
-            skills: o.requiredSkills?.map((s: any) => s.skill?.name || 'Software') || ['Full-Stack'],
-            status: 'APPROVED' as const,
-            statusLabel: 'Approved & Active',
-            breakdown: {
-              skillOverlap: 80,
-              skillOverlapWeighted: 40,
-              diagnosticAlignment: 75,
-              diagnosticAlignmentWeighted: 22.5,
-              eligibilityScore: 80,
-              eligibilityScoreWeighted: 16,
-            },
-            details: {
-              skillDetails: 'Verified curriculum skill overlap.',
-              diagnosticDetails: 'Verified diagnostic alignment.',
-              eligibilityDetails: 'Standard department clearance.',
-            },
-          }));
-          const existingIds = new Set(storedOpportunities.map(x => x.id));
-          const uniqueBackend = backendList.filter((b: any) => !existingIds.has(b.id));
-          const combined = [...storedOpportunities, ...uniqueBackend].filter(o => o.status === 'APPROVED' || !o.status);
-          setOpportunities(combined);
-        }
-      } catch (e) {
-        // Fallback to rich shared catalog
-      }
+    const map: Record<string, boolean> = {};
+    for (const o of visibleOpps) {
+      if (o.isBookmarked) map[o.id] = true;
     }
-    fetchOpportunities();
+    if (Object.keys(map).length > 0) setBookmarkedIds(map);
   }, [storedOpportunities]);
 
   // Toggle bookmark
@@ -108,6 +65,7 @@ export const S08OpportunitySearch: React.FC = () => {
       ...prev,
       [id]: !prev[id],
     }));
+    apiClient.post(`/opportunities/${id}/bookmark`).catch(() => {});
   };
 
   const handleClearAllFilters = () => {

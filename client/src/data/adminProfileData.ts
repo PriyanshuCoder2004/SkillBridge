@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { api, tokenStore } from '../api/client';
 
 export interface CollegeAdminProfile {
   fullName: string;
@@ -30,7 +31,6 @@ export function getStoredAdminProfile(): CollegeAdminProfile {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      // Clean up legacy Rajeshwar Verma mock if present
       if (parsed?.fullName && parsed.fullName.includes('Rajeshwar')) {
         parsed.fullName = 'Dean Dr. M. Roy';
         localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
@@ -56,11 +56,27 @@ export function saveAdminProfile(profile: Partial<CollegeAdminProfile>): College
   }
 }
 
+export async function syncAdminProfileFromBackend(): Promise<CollegeAdminProfile> {
+  if (!tokenStore.get()) return getStoredAdminProfile();
+  try {
+    const res = await api.get<{ profile: CollegeAdminProfile }>('/admin/profile');
+    if (res.success && res.data?.profile) {
+      return saveAdminProfile(res.data.profile);
+    }
+  } catch (err) {
+    console.warn('Admin profile backend sync skipped:', err);
+  }
+  return getStoredAdminProfile();
+}
+
 export function useAdminProfile() {
   const [profile, setProfile] = useState<CollegeAdminProfile>(getStoredAdminProfile);
 
   useEffect(() => {
     const sync = () => setProfile(getStoredAdminProfile());
+    if (tokenStore.get()) {
+      syncAdminProfileFromBackend();
+    }
     window.addEventListener(EVENT_KEY, sync);
     window.addEventListener('storage', sync);
     return () => {
@@ -70,7 +86,20 @@ export function useAdminProfile() {
   }, []);
 
   const updateProfile = (data: Partial<CollegeAdminProfile>) => {
-    return saveAdminProfile(data);
+    const saved = saveAdminProfile(data);
+    if (tokenStore.get()) {
+      api
+        .put<{ profile: CollegeAdminProfile }>('/admin/profile', data)
+        .then((res) => {
+          if (res.success && res.data?.profile) {
+            saveAdminProfile(res.data.profile);
+          }
+        })
+        .catch((err) => {
+          console.warn('Admin profile PostgreSQL update error:', err);
+        });
+    }
+    return saved;
   };
 
   return { profile, updateProfile };

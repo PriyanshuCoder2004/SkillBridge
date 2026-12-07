@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getStoredStudentProfile } from './studentProfileData';
-import { api } from '../api/client';
+import { api, tokenStore } from '../api/client';
 
 export interface MilestoneStage {
   step?: number;
@@ -998,55 +998,214 @@ export const INITIAL_APPLICATIONS: ApplicationItem[] = [
 
 const STORAGE_KEY = 'skillbridge_campus_applications_v9';
 
+export function clearApplicationsCache(): void {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    window.dispatchEvent(new Event('skillbridge_applications_updated'));
+  } catch {}
+}
+
+export function mapBackendApplication(app: any): ApplicationItem {
+  const rawStatus = String(app.status || 'APPLIED').toUpperCase();
+  let status: ApplicationItem['status'] = 'SUBMITTED';
+  let statusLabel = 'Applied';
+  let statusBadgeColor = 'bg-[#082236] border-[#0e486b] text-[#38bdf8]';
+
+  if (rawStatus === 'UNDER_REVIEW') {
+    status = 'UNDER_REVIEW';
+    statusLabel = 'Under Review';
+    statusBadgeColor = 'bg-[#1e1b4b] border-[#4338ca]/60 text-[#c7d2fe]';
+  } else if (rawStatus === 'SHORTLISTED' || rawStatus === 'SELECTED') {
+    status = 'SHORTLISTED';
+    statusLabel = rawStatus === 'SELECTED' ? 'Selected' : 'Shortlisted';
+    statusBadgeColor = 'bg-[#042f2e] border-[#0d9488]/60 text-[#34d399]';
+  } else if (rawStatus === 'INTERVIEW') {
+    status = 'INTERVIEW';
+    statusLabel = 'Interview Scheduled';
+    statusBadgeColor = 'bg-[#0e2749] border-[#1d4ed8]/60 text-[#93c5fd]';
+  } else if (rawStatus === 'REJECTED' || rawStatus === 'WITHDRAWN') {
+    status = 'NOT_SELECTED';
+    statusLabel = rawStatus === 'WITHDRAWN' ? 'Withdrawn' : 'Not Selected';
+    statusBadgeColor = 'bg-[#2b1218] border-[#9f1239]/60 text-[#fda4af]';
+  }
+
+  const companyName = app.opportunity?.company?.companyName || 'Campus Partner';
+  const latestInterview = Array.isArray(app.interviews) && app.interviews.length > 0 ? app.interviews[0] : null;
+  const student = app.student;
+  const topSkills: string[] = Array.isArray(student?.skillScores) && student.skillScores.length > 0
+    ? student.skillScores.slice(0, 4).map((ss: any) => `${ss.skill?.name || 'Skill'} (${Math.round(ss.score)}%)`)
+    : ['Assessed Skills'];
+
+  const history = Array.isArray(app.statusHistory) ? app.statusHistory : [];
+  const stages: MilestoneStage[] =
+    history.length > 0
+      ? history
+          .slice()
+          .reverse()
+          .map((h: any, idx: number, arr: any[]) => ({
+            step: idx + 1,
+            title: String(h.toStatus || 'UPDATED').replace(/_/g, ' '),
+            date: new Date(h.createdAt).toLocaleDateString('en-US', { month: 'short', day: '2-digit' }),
+            desc: h.remarks || 'Recorded in PostgreSQL ledger.',
+            completed: true,
+            current: idx === arr.length - 1,
+          }))
+      : [
+          {
+            step: 1,
+            title: 'Application Submitted',
+            date: new Date(app.createdAt || Date.now()).toLocaleDateString('en-US', { month: 'short', day: '2-digit' }),
+            desc: `Consented fields: ${(app.disclosedProfileFields || []).join(', ')}`,
+            completed: true,
+            current: true,
+          },
+        ];
+
+  const consentedDocuments = Array.isArray(app.documentGrants)
+    ? app.documentGrants.map((g: any) => ({
+        id: g.document?.id || g.documentId,
+        title: g.document?.title || 'Consented Document',
+        documentType: g.document?.documentType || 'RESUME',
+        fileSizeBytes: g.document?.fileSizeBytes,
+        consentStatus: g.status || 'ACTIVE',
+      }))
+    : undefined;
+
+  return {
+    id: app.id,
+    studentId: student?.id || app.studentId,
+    studentName: student?.fullName || 'Student',
+    studentRoll: student?.studentId || '—',
+    studentDept: student?.department?.name || 'Computer Science & Engineering',
+    studentCgpa: student?.cgpa ?? 0,
+    tpoClearance: (app.tpoClearance as 'CLEARED' | 'PENDING' | 'FLAGGED') || 'CLEARED',
+    tpoRemarks: app.tpoRemarks || app.recruiterNotes || 'Synced from institutional database.',
+    topSkills,
+    companyName,
+    companyInitials: companyName.replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || 'CO',
+    roleTitle: app.opportunity?.title || 'Campus Role',
+    refNumber: `SB-${String(app.id).slice(0, 8).toUpperCase()}`,
+    oppId: app.opportunityId || app.opportunity?.id,
+    status,
+    statusLabel,
+    statusBadgeColor,
+    type: app.opportunity?.type || 'Campus Opportunity',
+    location: app.opportunity?.location || 'Campus Hub',
+    appliedDate: new Date(app.createdAt || Date.now()).toLocaleDateString('en-US', {
+      month: 'short',
+      day: '2-digit',
+      year: 'numeric',
+    }),
+    compensation: app.opportunity?.stipendSalary || 'Competitive',
+    matchScore: Math.round(app.matchScore || 0),
+    fitScore: Math.round(app.matchScore || 0),
+    fitLabel: `${Math.round(app.matchScore || 0)}% Fit • PostgreSQL Matched`,
+    matchDetails: topSkills.join(', '),
+    nextStepTitle: latestInterview ? 'Technical Interview Scheduled' : statusLabel,
+    nextStepDesc: latestInterview
+      ? `${new Date(latestInterview.scheduledAt).toLocaleString()} • ${latestInterview.instructions || latestInterview.meetingUrl || ''}`
+      : stages[stages.length - 1]?.desc || 'Tracked live in PostgreSQL.',
+    sharedSummary: `Shared: ${(app.disclosedProfileFields || []).join(', ')}`,
+    stages,
+    milestones: stages,
+    consentedDocuments,
+    interviewDetails: latestInterview
+      ? {
+          date: new Date(latestInterview.scheduledAt).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
+          time: new Date(latestInterview.scheduledAt).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }),
+          location: latestInterview.instructions || latestInterview.meetingUrl || latestInterview.mode,
+        }
+      : undefined,
+  };
+}
+
+export async function syncApplicationsFromBackend(role?: string): Promise<ApplicationItem[]> {
+  if (!tokenStore.get()) return getApplications();
+  try {
+    const endpoint = role === 'STUDENT' ? '/applications/my' : '/company/applicants';
+    const res = await api.get<{ applications: any[] }>(endpoint);
+    if (res.success && Array.isArray(res.data?.applications)) {
+      const mapped = res.data.applications.map(mapBackendApplication);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(mapped));
+      window.dispatchEvent(new Event('skillbridge_applications_updated'));
+      return mapped;
+    }
+  } catch (err) {
+    console.warn('Applications backend sync failed:', err);
+  }
+  return getApplications();
+}
+
+export async function submitApplicationToServer(payload: {
+  opportunityId: string;
+  profileConsentGranted: boolean;
+  disclosedProfileFields: string[];
+  consentTextVersion: string;
+  consentedDocumentIds?: string[];
+}): Promise<{ success: boolean; application?: ApplicationItem; error?: string }> {
+  const res = await api.post<{ application: any }>('/applications', payload);
+  if (res.success && res.data?.application) {
+    await syncApplicationsFromBackend('STUDENT');
+    return {
+      success: true,
+      application: mapBackendApplication(res.data.application),
+    };
+  }
+  return {
+    success: false,
+    error: res.error?.message || 'Unable to submit application.',
+  };
+}
+
+export async function updateApplicationStatusOnServer(
+  id: string,
+  status: string,
+  remarks?: string
+): Promise<{ success: boolean; error?: string }> {
+  const res = await api.patch(`/applications/${id}/status`, { status, remarks });
+  if (res.success) {
+    await syncApplicationsFromBackend('COMPANY');
+    return { success: true };
+  }
+  return { success: false, error: res.error?.message || 'Failed to update status.' };
+}
+
+export async function scheduleInterviewOnServer(
+  applicationId: string,
+  payload: {
+    scheduledAt: string;
+    durationMinutes?: number;
+    mode?: string;
+    meetingUrl?: string;
+    instructions?: string;
+    location?: string;
+  }
+): Promise<{ success: boolean; error?: string }> {
+  const res = await api.post(`/applications/${applicationId}/interview`, payload);
+  if (res.success) {
+    await syncApplicationsFromBackend('COMPANY');
+    return { success: true };
+  }
+  return { success: false, error: res.error?.message || 'Failed to schedule interview.' };
+}
+
 /**
- * Reads stored applications and automatically synchronizes active student profile.
- * Upgrades legacy/incomplete data to the full 20-application grounded cohort.
+ * Reads stored applications from localStorage cache (hydrated from PostgreSQL when authenticated).
  */
 export function getApplications(): ApplicationItem[] {
-  let list = INITIAL_APPLICATIONS;
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        // If parsed is from an earlier iteration with fewer applications, upgrade it
-        if (parsed.length < INITIAL_APPLICATIONS.length) {
-          const customApps = parsed.filter(
-            (p: any) => !INITIAL_APPLICATIONS.some((init) => init.id === p.id)
-          );
-          list = [...INITIAL_APPLICATIONS, ...customApps];
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-        } else {
-          list = parsed;
-        }
-      } else {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_APPLICATIONS));
+      if (Array.isArray(parsed)) {
+        return parsed;
       }
-    } else {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_APPLICATIONS));
     }
-  } catch (e) {
+  } catch {
     // fallback
   }
 
-  // Synchronize dynamic student profile if modified
-  const student = getStoredStudentProfile();
-  const dynScore = Math.round(student.readinessScore ?? 79.8);
-  return list.map((app) => {
-    if (app.studentId === 'usr-std-01' || app.id === 'datascaling' || app.studentRoll === student.studentId) {
-      return {
-        ...app,
-        studentName: student.fullName || app.studentName,
-        studentRoll: student.studentId || app.studentRoll,
-        studentDept: student.department || app.studentDept,
-        studentCgpa: student.cgpa || app.studentCgpa,
-        matchScore: dynScore,
-        fitScore: dynScore,
-        fitLabel: `${dynScore}% Fit • High Correlation`,
-      };
-    }
-    return app;
-  });
+  return INITIAL_APPLICATIONS;
 }
 
 export function saveApplication(app: ApplicationItem): void {
@@ -1098,15 +1257,17 @@ export function updateTpoClearance(
   localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
   window.dispatchEvent(new Event('skillbridge_applications_updated'));
 
-  // Persist status change directly to PostgreSQL database via API
-  api
-    .patch(`/applications/${appId}/status`, {
-      status: clearance === 'CLEARED' ? 'UNDER_REVIEW' : clearance === 'FLAGGED' ? 'REJECTED' : 'APPLIED',
-      remarks: remarks || `TPO Institutional Clearance: ${clearance}`,
-    })
-    .catch((err: any) => {
-      console.warn('Backend sync for status update:', err?.message || err);
-    });
+  // Persist TPO institutional clearance directly to PostgreSQL database via API
+  if (tokenStore.get()) {
+    api
+      .patch(`/admin/applications/${appId}/clearance`, {
+        clearance,
+        remarks: remarks || `TPO Institutional Clearance: ${clearance}`,
+      })
+      .catch((err: any) => {
+        console.warn('Backend sync for TPO clearance:', err?.message || err);
+      });
+  }
 }
 
 export function getApplicationById(id: string): ApplicationItem | undefined {
@@ -1120,13 +1281,16 @@ export function resetApplications(): ApplicationItem[] {
   return getApplications();
 }
 
-export function useApplications() {
+export function useApplications(role?: string) {
   const [applications, setApplications] = useState<ApplicationItem[]>(() => getApplications());
 
   useEffect(() => {
     const sync = () => {
       setApplications(getApplications());
     };
+    if (tokenStore.get()) {
+      syncApplicationsFromBackend(role);
+    }
     window.addEventListener('skillbridge_applications_updated', sync);
     window.addEventListener('storage', sync);
     window.addEventListener('skillbridge_student_profile_updated', sync);
@@ -1135,7 +1299,7 @@ export function useApplications() {
       window.removeEventListener('storage', sync);
       window.removeEventListener('skillbridge_student_profile_updated', sync);
     };
-  }, []);
+  }, [role]);
 
   const addOrUpdate = (app: ApplicationItem) => {
     saveApplication(app);

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { api, tokenStore } from '../api/client';
 
 export interface CollaborationProgram {
   id: string;
@@ -241,6 +242,33 @@ export function saveEOIs(list: ExpressionOfInterest[]): void {
   }
 }
 
+export async function syncCollaborationsFromBackend(): Promise<{
+  programs: CollaborationProgram[];
+  eois: ExpressionOfInterest[];
+}> {
+  if (!tokenStore.get()) {
+    return { programs: getStoredCollaborationPrograms(), eois: getStoredEOIs() };
+  }
+  try {
+    const res = await api.get<{ programs: CollaborationProgram[]; eois: ExpressionOfInterest[] }>('/collaborations');
+    if (res.success && res.data) {
+      if (Array.isArray(res.data.programs) && res.data.programs.length > 0) {
+        saveCollaborationPrograms(res.data.programs);
+      }
+      if (Array.isArray(res.data.eois)) {
+        saveEOIs(res.data.eois);
+      }
+      return {
+        programs: res.data.programs?.length ? res.data.programs : getStoredCollaborationPrograms(),
+        eois: res.data.eois || getStoredEOIs(),
+      };
+    }
+  } catch (err) {
+    console.warn('Collaborations backend sync skipped:', err);
+  }
+  return { programs: getStoredCollaborationPrograms(), eois: getStoredEOIs() };
+}
+
 export function useCollaborationPrograms() {
   const [programs, setPrograms] = useState<CollaborationProgram[]>(getStoredCollaborationPrograms);
   const [eois, setEois] = useState<ExpressionOfInterest[]>(getStoredEOIs);
@@ -250,6 +278,9 @@ export function useCollaborationPrograms() {
       setPrograms(getStoredCollaborationPrograms());
       setEois(getStoredEOIs());
     };
+    if (tokenStore.get()) {
+      syncCollaborationsFromBackend();
+    }
     window.addEventListener(COLLAB_EVENT_KEY, sync);
     window.addEventListener('storage', sync);
     return () => {
@@ -285,6 +316,13 @@ export function useCollaborationPrograms() {
     const nextEOIs = [newEOI, ...eois];
     saveEOIs(nextEOIs);
     setEois(nextEOIs);
+
+    if (tokenStore.get()) {
+      api
+        .post(`/collaborations/${targetProgram.id}/eoi`, { statement: data.statement })
+        .then(() => syncCollaborationsFromBackend())
+        .catch((err) => console.warn('EOI PostgreSQL submit error:', err));
+    }
     return newEOI;
   };
 
@@ -304,7 +342,6 @@ export function useCollaborationPrograms() {
     saveEOIs(nextEOIs);
     setEois(nextEOIs);
 
-    // If accepted, update program seats filled
     if (status === 'ACCEPTED' && targetEOI) {
       const nextPrograms = programs.map(p => {
         if (p.id === targetEOI.programId) {
@@ -318,23 +355,51 @@ export function useCollaborationPrograms() {
       saveCollaborationPrograms(nextPrograms);
       setPrograms(nextPrograms);
     }
+
+    if (tokenStore.get()) {
+      api
+        .patch(`/collaborations/eoi/${eoiId}/status`, { status, feedback })
+        .then(() => syncCollaborationsFromBackend())
+        .catch((err) => console.warn('EOI PostgreSQL update error:', err));
+    }
   };
 
   const updateProgramStatus = (programId: string, status: CollaborationProgram['status']) => {
     const nextPrograms = programs.map(p => (p.id === programId ? { ...p, status } : p));
     saveCollaborationPrograms(nextPrograms);
     setPrograms(nextPrograms);
+
+    if (tokenStore.get()) {
+      api
+        .patch(`/collaborations/${programId}/status`, { status })
+        .then(() => syncCollaborationsFromBackend())
+        .catch((err) => console.warn('Program status PostgreSQL update error:', err));
+    }
   };
 
   const addProgram = (newProgram: Omit<CollaborationProgram, 'id'>) => {
     const created = addCollaborationProgram(newProgram);
     setPrograms(getStoredCollaborationPrograms());
+
+    if (tokenStore.get()) {
+      api
+        .post('/collaborations', newProgram)
+        .then(() => syncCollaborationsFromBackend())
+        .catch((err) => console.warn('Program PostgreSQL create error:', err));
+    }
     return created;
   };
 
   const deleteProgram = (programId: string) => {
     deleteCollaborationProgram(programId);
     setPrograms(getStoredCollaborationPrograms());
+
+    if (tokenStore.get()) {
+      api
+        .delete(`/collaborations/${programId}`)
+        .then(() => syncCollaborationsFromBackend())
+        .catch((err) => console.warn('Program PostgreSQL delete error:', err));
+    }
   };
 
   const activePrograms = programs.filter(p => p.status === 'APPROVED');

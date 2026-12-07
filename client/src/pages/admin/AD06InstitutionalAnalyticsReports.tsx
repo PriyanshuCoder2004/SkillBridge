@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { api, tokenStore } from '../../api/client';
 import { Link } from 'react-router-dom';
 import {
   BarChart3,
@@ -88,8 +89,8 @@ export const AD06InstitutionalAnalyticsReports: React.FC = () => {
     setTimeout(() => setShowToast(null), 3000);
   };
 
-  // Skill Gap Aggregates
-  const skillGapData = [
+  // Skill Gap Aggregates (hydrated from PostgreSQL /admin/analytics when available)
+  const [skillGapData, setSkillGapData] = useState([
     { skill: 'PostgreSQL & SQL Schema Modeling', assessed: 84, benchmark: 70, gap: +14, dept: 'Computer Science' },
     { skill: 'Distributed Systems & Microservices', assessed: 82, benchmark: 75, gap: +7, dept: 'Computer Science' },
     { skill: 'Node.js Runtime & Streams', assessed: 77, benchmark: 75, gap: +2, dept: 'Computer Science' },
@@ -97,7 +98,19 @@ export const AD06InstitutionalAnalyticsReports: React.FC = () => {
     { skill: 'Docker & CI/CD Pipelines', assessed: 68, benchmark: 70, gap: -2, dept: 'Information Technology' },
     { skill: 'Python Data Engineering & PyTorch', assessed: 85, benchmark: 75, gap: +10, dept: 'Artificial Intelligence' },
     { skill: 'Embedded C & IoT Protocols', assessed: 79, benchmark: 70, gap: +9, dept: 'Electronics & Comm.' },
-  ];
+  ]);
+
+  useEffect(() => {
+    if (!tokenStore.get()) return;
+    api
+      .get<{ skillGapData?: typeof skillGapData }>('/admin/analytics')
+      .then((res) => {
+        if (res.success && Array.isArray(res.data?.skillGapData) && res.data.skillGapData.length > 0) {
+          setSkillGapData(res.data.skillGapData);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   // Industry Demanded Skills vs Curriculum Coverage
   const curriculumDemand = [

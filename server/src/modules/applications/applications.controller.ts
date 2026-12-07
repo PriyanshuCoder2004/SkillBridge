@@ -14,7 +14,10 @@ export class ApplicationsController {
         opportunityId,
         profileConsentGranted,
         disclosedProfileFields,
+        disclosedFields,
         consentTextVersion,
+        consentVersion,
+        consentedDocumentIds,
       } = req.body;
 
       if (!profileConsentGranted) {
@@ -77,6 +80,13 @@ export class ApplicationsController {
         });
       }
 
+      if (opp.status !== 'APPROVED') {
+        return res.status(400).json({
+          success: false,
+          error: { code: 'OPPORTUNITY_NOT_OPEN', message: 'This opportunity is not open for applications.' },
+        });
+      }
+
       const matchResult = OpportunityMatchingEngine.evaluateMatch(opp, student);
       if (!matchResult.isEligible) {
         return res.status(400).json({
@@ -88,7 +98,18 @@ export class ApplicationsController {
         });
       }
 
-      // Create Application with Audit History in a Transaction
+      // Verify any consented document IDs belong to this student
+      const validDocIds =
+        Array.isArray(consentedDocumentIds) && consentedDocumentIds.length > 0
+          ? (
+              await prisma.document.findMany({
+                where: { id: { in: consentedDocumentIds }, studentId: student.id },
+                select: { id: true },
+              })
+            ).map((d) => d.id)
+          : [];
+
+      // Create Application with Audit History & Document Grants in a Transaction
       const application = await prisma.$transaction(async (tx) => {
         const app = await tx.application.create({
           data: {
@@ -97,14 +118,15 @@ export class ApplicationsController {
             status: ApplicationStatus.APPLIED,
             matchScore: matchResult.matchScore,
             profileConsentGranted: true,
-            disclosedProfileFields: disclosedProfileFields || [
-              'fullName',
-              'department',
-              'cgpa',
-              'verifiedSkills',
-              'academicProjects',
-            ],
-            consentTextVersion: consentTextVersion || 'v1.0-2026-11',
+            disclosedProfileFields: disclosedProfileFields ||
+              disclosedFields || [
+                'fullName',
+                'department',
+                'cgpa',
+                'verifiedSkills',
+                'academicProjects',
+              ],
+            consentTextVersion: consentTextVersion || consentVersion || 'v1.0-2026-11',
             consentGrantedAt: new Date(),
           },
           include: {
@@ -116,6 +138,16 @@ export class ApplicationsController {
             },
           },
         });
+
+        if (validDocIds.length > 0) {
+          await tx.documentConsentGrant.createMany({
+            data: validDocIds.map((docId) => ({
+              applicationId: app.id,
+              documentId: docId,
+            })),
+            skipDuplicates: true,
+          });
+        }
 
         await tx.applicationStatusHistory.create({
           data: {
@@ -273,11 +305,16 @@ export class ApplicationsController {
         });
       }
 
+      const rawStatus = String(status || '').toUpperCase();
+      const normalizedStatus = (
+        rawStatus === 'NOT_SELECTED' ? ApplicationStatus.REJECTED : rawStatus
+      ) as ApplicationStatus;
+
       const updated = await prisma.$transaction(async (tx) => {
         const resApp = await tx.application.update({
           where: { id },
           data: {
-            status: status as ApplicationStatus,
+            status: normalizedStatus,
             recruiterNotes: remarks || undefined,
           },
         });
@@ -287,8 +324,8 @@ export class ApplicationsController {
             applicationId: id,
             actorId: user!.userId,
             fromStatus: app.status,
-            toStatus: status,
-            remarks: remarks || `Status transitioned to ${status}`,
+            toStatus: normalizedStatus,
+            remarks: remarks || `Status transitioned to ${normalizedStatus}`,
           },
         });
 
@@ -311,7 +348,7 @@ export class ApplicationsController {
     try {
       const user = req.user;
       const { id: applicationId } = req.params;
-      const { scheduledAt, durationMinutes, mode, meetingUrl, instructions } = req.body;
+      const { scheduledAt, durationMinutes, mode, meetingUrl, instructions, notes, location } = req.body;
 
       const company = await prisma.companyProfile.findUnique({ where: { userId: user?.userId } });
       if (!company && user?.role !== 'COLLEGE_ADMIN') {
@@ -331,16 +368,25 @@ export class ApplicationsController {
         return res.status(403).json({ success: false, error: { code: 'FORBIDDEN', message: 'Unauthorized access' } });
       }
 
+      const rawMode = String(mode || '').toUpperCase();
+      const normalizedMode =
+        rawMode === 'CAMPUS' || rawMode === 'ON_CAMPUS'
+          ? InterviewMode.ON_CAMPUS
+          : InterviewMode.ONLINE_MEET;
+      const combinedInstructions = [location ? `Venue: ${location}` : '', instructions || notes || '']
+        .filter(Boolean)
+        .join(' | ');
+
       const interview = await prisma.$transaction(async (tx) => {
         const createdInterview = await tx.interviewSchedule.create({
           data: {
             applicationId,
             scheduledById: user!.userId,
             scheduledAt: new Date(scheduledAt),
-            durationMinutes: durationMinutes ? parseInt(durationMinutes) : 30,
-            mode: mode || InterviewMode.ONLINE_MEET,
-            meetingUrl: meetingUrl || 'https://meet.google.com/skillbridge-demo',
-            instructions,
+            durationMinutes: durationMinutes ? parseInt(String(durationMinutes), 10) : 30,
+            mode: normalizedMode,
+            meetingUrl: meetingUrl || (normalizedMode === InterviewMode.ONLINE_MEET ? 'https://meet.google.com/skillbridge-demo' : null),
+            instructions: combinedInstructions || undefined,
             outcome: InterviewOutcome.SCHEDULED,
           },
         });

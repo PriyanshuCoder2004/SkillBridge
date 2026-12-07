@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Building2,
@@ -201,6 +201,22 @@ export const C02CompanyProfile: React.FC = () => {
   const [repEmail, setRepEmail] = useState(storedProfile.recruiterEmail);
   const [repPhone, setRepPhone] = useState(storedProfile.recruiterPhone);
 
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) {
+      setCompanyName(storedProfile.companyName);
+      setSector(storedProfile.industry);
+      setWebsite(storedProfile.website);
+      setLocation(storedProfile.location);
+      setBio(storedProfile.bio);
+      setRepName(storedProfile.recruiterName);
+      setRepTitle(storedProfile.recruiterTitle);
+      setRepEmail(storedProfile.recruiterEmail);
+      setRepPhone(storedProfile.recruiterPhone);
+    }
+  }, [storedProfile, hasUnsavedChanges]);
+
   // Collaboration check preferences
   const [prefs, setPrefs] = useState({
     internships: true,
@@ -211,7 +227,6 @@ export const C02CompanyProfile: React.FC = () => {
     research: false,
   });
 
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [showToast, setShowToast] = useState<string | null>(null);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
 

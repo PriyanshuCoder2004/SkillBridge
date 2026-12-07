@@ -14,6 +14,8 @@ router.post('/:id/bookmark', authenticateJWT, requireRole(['STUDENT']), Opportun
 
 // Company & Admin Opportunity Authoring
 router.post('/', authenticateJWT, requireRole(['COMPANY', 'COLLEGE_ADMIN']), OpportunitiesController.createOpportunity);
+router.put('/:id', authenticateJWT, requireRole(['COMPANY', 'COLLEGE_ADMIN']), OpportunitiesController.updateOpportunity);
+router.patch('/:id/status', authenticateJWT, requireRole(['COMPANY', 'COLLEGE_ADMIN']), OpportunitiesController.toggleStatus);
 
 // Admin Governance
 router.post('/:id/approve', authenticateJWT, requireRole(['COLLEGE_ADMIN']), OpportunitiesController.approveOpportunity);

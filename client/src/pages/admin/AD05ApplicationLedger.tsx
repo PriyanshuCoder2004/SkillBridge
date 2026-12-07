@@ -29,7 +29,7 @@ export const AD05ApplicationLedger: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const filterParam = searchParams.get('status') || 'ALL';
 
-  const { applications, setClearance, resetApplications } = useApplications();
+  const { applications, setClearance, resetApplications } = useApplications('COLLEGE_ADMIN');
 
   const viewParam = searchParams.get('view') || searchParams.get('tab');
   const initialMainView = viewParam === 'ai' || viewParam === 'ai_question_drafter' ? 'ai_question_drafter' : 'dossiers';

@@ -4,6 +4,7 @@ import { getStoredFacultyProfile } from './facultyProfileData';
 import { getStoredCompanyProfile } from './companyProfileData';
 import { getStoredPartners } from './partnersData';
 import { getStoredAdminProfile } from './adminProfileData';
+import { api, tokenStore } from '../api/client';
 
 export interface ManagedUser {
   id: string;
@@ -526,6 +527,20 @@ export function saveManagedUsers(list: ManagedUser[]): void {
   }
 }
 
+export async function syncManagedUsersFromBackend(): Promise<ManagedUser[]> {
+  if (!tokenStore.get()) return getStoredManagedUsers();
+  try {
+    const res = await api.get<{ users: ManagedUser[] }>('/admin/users');
+    if (res.success && Array.isArray(res.data?.users) && res.data.users.length > 0) {
+      saveManagedUsers(res.data.users);
+      return res.data.users;
+    }
+  } catch (err) {
+    console.warn('Managed users backend sync skipped:', err);
+  }
+  return getStoredManagedUsers();
+}
+
 /**
  * Adds a new managed user and dispatches live update event.
  */
@@ -548,6 +563,13 @@ export function addManagedUser(user: Omit<ManagedUser, 'id' | 'joinedDate'>): Ma
 
   const nextList = [newUser, ...current];
   saveManagedUsers(nextList);
+
+  if (tokenStore.get()) {
+    api
+      .post('/admin/users', user)
+      .then(() => syncManagedUsersFromBackend())
+      .catch((err) => console.warn('User PostgreSQL create error:', err));
+  }
   return newUser;
 }
 
@@ -558,6 +580,13 @@ export function deleteManagedUser(userId: string): void {
   const current = getStoredManagedUsers();
   const nextList = current.filter((u) => u.id !== userId);
   saveManagedUsers(nextList);
+
+  if (tokenStore.get()) {
+    api
+      .delete(`/admin/users/${userId}`)
+      .then(() => syncManagedUsersFromBackend())
+      .catch((err) => console.warn('User PostgreSQL delete error:', err));
+  }
 }
 
 /**
@@ -578,6 +607,12 @@ export function toggleManagedUserStatus(userId: string): ManagedUser | undefined
   });
 
   saveManagedUsers(nextList);
+  if (tokenStore.get() && updatedUser) {
+    api
+      .patch(`/admin/users/${userId}/status`, { status: updatedUser.status })
+      .then(() => syncManagedUsersFromBackend())
+      .catch((err) => console.warn('User status PostgreSQL update error:', err));
+  }
   return updatedUser;
 }
 
@@ -598,8 +633,11 @@ export function useManagedUsers() {
   const [users, setUsers] = useState<ManagedUser[]>(() => getStoredManagedUsers());
 
   useEffect(() => {
-    // Initial sync to ensure legacy data is updated immediately
+    // Initial sync from localStorage and PostgreSQL backend
     setUsers(getStoredManagedUsers());
+    if (tokenStore.get()) {
+      syncManagedUsersFromBackend();
+    }
 
     const sync = () => {
       setUsers(getStoredManagedUsers());

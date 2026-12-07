@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import {
   Briefcase,
@@ -22,16 +22,34 @@ import {
   UserCheck,
   Award
 } from 'lucide-react';
-import { getOpportunityById } from '../../data/opportunitiesData';
+import { api } from '../../api/client';
+import { getOpportunityById, mapBackendOpportunity, Opportunity } from '../../data/opportunitiesData';
 import { useStudentProfile } from '../../data/studentProfileData';
 
 export const S09OpportunityDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { profile: studentProfile } = useStudentProfile();
-  const [isBookmarked, setIsBookmarked] = useState(true);
+  const [liveOpp, setLiveOpp] = useState<Opportunity | undefined>(() =>
+    id ? getOpportunityById(id) : undefined
+  );
+  const [isBookmarked, setIsBookmarked] = useState(Boolean(liveOpp?.isBookmarked));
 
-  const matched = id ? getOpportunityById(id) : undefined;
+  useEffect(() => {
+    if (!id) return;
+    api
+      .get<{ opportunity: any }>(`/opportunities/${id}`)
+      .then((res) => {
+        if (res.success && res.data?.opportunity) {
+          const mapped = mapBackendOpportunity(res.data.opportunity);
+          setLiveOpp(mapped);
+          setIsBookmarked(Boolean(mapped.isBookmarked));
+        }
+      })
+      .catch(() => {});
+  }, [id]);
+
+  const matched = liveOpp || (id ? getOpportunityById(id) : undefined);
 
   const title = matched?.title || 'Junior Full-Stack Software Engineer (Intern to Associate)';
   const company = matched?.companyName || 'DataScale Systems';

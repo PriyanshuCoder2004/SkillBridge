@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { getStoredStudentProfile } from './studentProfileData';
-import { api } from '../api/client';
+import { api, tokenStore } from '../api/client';
 
 export interface AdviseeStudent {
   id: string;
@@ -799,11 +799,28 @@ export function useAdvisees() {
   };
 }
 
+export async function syncMilestonesFromBackend(): Promise<ProjectMilestone[]> {
+  if (!tokenStore.get()) return getStoredMilestones();
+  try {
+    const res = await api.get<{ milestones: ProjectMilestone[] }>('/academician/milestones');
+    if (res.success && Array.isArray(res.data?.milestones) && res.data.milestones.length > 0) {
+      saveMilestones(res.data.milestones);
+      return res.data.milestones;
+    }
+  } catch (err) {
+    console.warn('Milestones backend sync skipped:', err);
+  }
+  return getStoredMilestones();
+}
+
 export function useMilestones() {
   const [milestones, setMilestones] = useState<ProjectMilestone[]>(getStoredMilestones);
 
   useEffect(() => {
     const sync = () => setMilestones(getStoredMilestones());
+    if (tokenStore.get()) {
+      syncMilestonesFromBackend();
+    }
     window.addEventListener(MILESTONES_EVENT_KEY, sync);
     window.addEventListener('storage', sync);
     return () => {
@@ -845,16 +862,18 @@ export function useMilestones() {
     saveMilestones(updated);
     setMilestones(updated);
 
-    // Persist milestone review to backend API
-    api
-      .post('/documents/portfolio', {
-        title: `Academic Milestone Review: ${id}`,
-        category: 'ACADEMIC_PROJECT',
-        description: `Faculty review status: ${updates.status}. Grade: ${updates.grade ?? 'N/A'}. Feedback: ${updates.feedbackRemarks || 'Reviewed by Academic Advisor.'}`,
-      })
-      .catch((err: any) => {
-        console.warn('Backend sync for milestone review:', err?.message || err);
-      });
+    if (tokenStore.get()) {
+      api
+        .patch(`/academician/milestones/${id}`, updates)
+        .then((res) => {
+          if (res.success) {
+            syncMilestonesFromBackend();
+          }
+        })
+        .catch((err: any) => {
+          console.warn('Backend sync for milestone review:', err?.message || err);
+        });
+    }
   };
 
   return {
@@ -948,11 +967,28 @@ export function saveInquiries(list: AcademicInquiry[]): void {
   }
 }
 
+export async function syncInquiriesFromBackend(): Promise<AcademicInquiry[]> {
+  if (!tokenStore.get()) return getStoredInquiries();
+  try {
+    const res = await api.get<{ inquiries: AcademicInquiry[] }>('/academician/inquiries');
+    if (res.success && Array.isArray(res.data?.inquiries) && res.data.inquiries.length > 0) {
+      saveInquiries(res.data.inquiries);
+      return res.data.inquiries;
+    }
+  } catch (err) {
+    console.warn('Inquiries backend sync skipped:', err);
+  }
+  return getStoredInquiries();
+}
+
 export function useInquiries() {
   const [inquiries, setInquiries] = useState<AcademicInquiry[]>(getStoredInquiries);
 
   useEffect(() => {
     const sync = () => setInquiries(getStoredInquiries());
+    if (tokenStore.get()) {
+      syncInquiriesFromBackend();
+    }
     window.addEventListener(INQUIRIES_EVENT_KEY, sync);
     window.addEventListener('storage', sync);
     return () => {
@@ -991,6 +1027,19 @@ export function useInquiries() {
     });
     saveInquiries(updated);
     setInquiries(updated);
+
+    if (tokenStore.get()) {
+      api
+        .patch(`/academician/inquiries/${id}`, updates)
+        .then((res) => {
+          if (res.success) {
+            syncInquiriesFromBackend();
+          }
+        })
+        .catch((err: any) => {
+          console.warn('Inquiry PostgreSQL update error:', err?.message || err);
+        });
+    }
   };
 
   return {

@@ -1,0 +1,59 @@
+name: SkillBridge CI/CD
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  build-and-verify:
+    name: Typecheck & Production Build (Server + Client)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install workspace dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx --prefix server prisma generate
+
+      - name: Build Backend API (TypeScript)
+        run: npm --prefix server run build
+
+      - name: Build Frontend SPA (TypeScript + Vite)
+        run: npm --prefix client run build
+
+      - name: Guard against committed .env secrets
+        run: |
+          if git ls-files | grep -E '(^|/)\.env(\.|$)' | grep -v '\.env\.example$'; then
+            echo "Error: Secret .env file is tracked in git!"
+            exit 1
+          fi
+
+  trigger-render-cd:
+    name: Trigger Render Backend Auto-Deploy
+    needs: build-and-verify
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Trigger Render Deploy Hook (if configured)
+        env:
+          RENDER_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -n "$RENDER_HOOK" ]; then
+            curl -fsSL -X POST "$RENDER_HOOK"
+            echo "Render deployment triggered after green CI!"
+          else
+            echo "RENDER_DEPLOY_HOOK_URL secret not set; Render Git auto-deploy handles deployment."
+          fi

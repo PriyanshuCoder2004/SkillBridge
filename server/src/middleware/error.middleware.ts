@@ -49,10 +49,16 @@ export function errorHandler(
     }
   }
 
-  // Handle Database Connection Failures / Timeout
+  // Handle Database Connection Failures / Timeout / Idle Socket Close
   if (
     err instanceof Prisma.PrismaClientInitializationError ||
-    (typeof err?.message === 'string' && (err.message.includes("Can't reach database") || err.message.includes('connect_timeout') || err.message.includes('ETIMEDOUT')))
+    (err instanceof Prisma.PrismaClientKnownRequestError && (err.code === 'P1001' || err.code === 'P1002' || err.code === 'P1017')) ||
+    (typeof err?.message === 'string' &&
+      (err.message.includes("Can't reach database") ||
+        err.message.includes('Server has closed the connection') ||
+        err.message.includes('connect_timeout') ||
+        err.message.includes('ETIMEDOUT') ||
+        err.message.includes('ECONNRESET')))
   ) {
     console.error('[Database Connection Error]:', err.message);
     return res.status(503).json({

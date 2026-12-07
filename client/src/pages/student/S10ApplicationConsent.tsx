@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { getOpportunityById } from '../../data/opportunitiesData';
-import { saveApplication, ApplicationItem } from '../../data/applicationsData';
+import { submitApplicationToServer } from '../../data/applicationsData';
 import { useStudentProfile } from '../../data/studentProfileData';
 import { useStudentDocuments, CLOUDINARY_CONFIG } from '../../data/documentsData';
 
@@ -94,83 +94,28 @@ export const S10ApplicationConsent: React.FC = () => {
       if (includeProject) disclosedFields.push('projectDossier');
       if (candidateNote.trim()) disclosedFields.push('candidateStatement');
 
-      const consentedDocsPayload = chosenDocs.map((d) => ({
-        id: d.id,
-        title: d.title,
-        documentType: d.documentType,
-        directUrl: d.directUrl,
-        fileSizeBytes: d.fileSizeBytes,
-        consentStatus: 'ACTIVE' as const,
-      }));
-
-      // Save to shared application store
-      const appId = opp ? opp.id.replace('opp-', '').replace('-0', '') : 'app-' + Date.now();
-      const newApp: ApplicationItem = {
-        id: appId,
-        studentId: studentProfile.studentId || 'usr-student',
-        studentName: studentProfile.fullName || 'Student',
-        studentRoll: studentProfile.studentId || 'N/A',
-        studentDept: studentProfile.department || 'Computer Science & Engineering',
-        studentCgpa: studentProfile.cgpa || 0,
-        tpoClearance: 'PENDING',
-        tpoRemarks: 'Awaiting faculty advisor lab hours and attendance clearance.',
-        topSkills: ['React.js', 'SQL', 'Node.js', 'Git'],
-        companyName,
-        companyInitials: opp?.companyInitials || companyName.substring(0, 2).toUpperCase(),
-        roleTitle,
-        refNumber: `SB-2026-${(opp?.companyInitials || 'AP')}-${Math.floor(1000 + Math.random() * 9000)}`,
-        oppId: id || 'opp-ds-01',
-        status: 'UNDER_REVIEW',
-        statusLabel: 'Application Under Review',
-        statusBadgeColor: 'bg-[#451a03]/80 border-[#b45309] text-[#fcd34d]',
-        type: opp?.type || 'Campus Opportunity',
-        location: opp ? `${opp.mode} · ${opp.location}` : 'Campus Lab',
-        appliedDate: new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }),
-        compensation: opp?.compensation || 'Competitive',
-        matchScore: opp?.matchScore || 75,
-        fitScore: opp?.matchScore || 75,
-        fitLabel: `${opp?.matchScore || 75}% Fit • Consented Application`,
-        matchDetails: opp?.details.skillDetails || 'Curriculum alignment verified',
-        nextStepTitle: 'TPO Verification & Recruiter Dossier Routing',
-        nextStepDesc: 'Application packet archived and queued for placement cell review.',
-        resumeAttached: activeResumeDoc?.title || customResumeName || 'Placement_Resume.pdf',
-        consentedDocumentIds: chosenDocs.map((d) => d.id),
-        consentedDocuments: consentedDocsPayload,
-        sharedSummary: `Shared ${consentedDocsPayload.length} Cloudinary Vault Document(s) (${consentedDocsPayload.map((d) => d.title.split('.')[0]).join(', ')}) • ${disclosedFields.join(', ')}`,
-        stages: [
-          { title: 'Candidate Packet Dispatched', date: 'Just now (Completed)', desc: `Consented fields: ${disclosedFields.join(', ')}.`, completed: true, current: true },
-          { title: 'Placement Cell Advisory Review', date: 'Pending', desc: 'Prerequisite and academic clearance check.', completed: false },
-          { title: 'Recruiter Assessment Shortlisting', date: 'Pending', desc: 'Portfolio & technical evaluation.', completed: false },
-          { title: 'Interview Milestone', date: 'Pending', desc: 'Interview schedule notification.', completed: false },
-          { title: 'Final Decision', date: 'Pending', desc: 'Outcome notice.', completed: false },
-        ],
-        milestones: [
-          { step: 1, title: 'Candidate Packet Dispatched', date: 'Just now (Completed)', desc: `Consented fields: ${disclosedFields.join(', ')}.`, completed: true, current: true },
-          { step: 2, title: 'Placement Cell Advisory Review', date: 'Pending', desc: 'Prerequisite and academic clearance check.', completed: false },
-          { step: 3, title: 'Recruiter Assessment Shortlisting', date: 'Pending', desc: 'Portfolio & technical evaluation.', completed: false },
-          { step: 4, title: 'Interview Milestone', date: 'Pending', desc: 'Interview schedule notification.', completed: false },
-          { step: 5, title: 'Final Decision', date: 'Pending', desc: 'Outcome notice.', completed: false },
-        ],
-      };
-      saveApplication(newApp);
-
-      // Attempt live backend call
-      await apiClient.post('/applications', {
-        opportunityId: id || 'opp-ds-01',
+      const res = await submitApplicationToServer({
+        opportunityId: opp?.id || id || '',
         profileConsentGranted: true,
-        consentVersion: 'DPDP-2023-V1',
-        coverNote: candidateNote,
-        disclosedFields,
+        disclosedProfileFields: disclosedFields,
+        consentTextVersion: 'DPDP-2023-V1',
+        consentedDocumentIds: chosenDocs.map((d) => d.id),
       });
-    } catch (err) {
-      // In demonstrative single-node sandbox, seamlessly succeed with simulated storage
-      console.log('Sandbox application persisted locally:', err);
-    } finally {
-      setIsSubmitting(false);
+
+      if (!res.success) {
+        alert(res.error || 'Unable to submit application.');
+        setIsSubmitting(false);
+        return;
+      }
+
       setSubmitSuccess(true);
       setTimeout(() => {
         navigate('/student/applications');
       }, 1500);
+    } catch (err: any) {
+      alert(err?.message || 'Network error submitting application.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
