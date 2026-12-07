@@ -4,8 +4,8 @@ services:
     runtime: node
     plan: free
     region: singapore
-    buildCommand: npm install && npx --prefix server prisma generate && npm --prefix server run build
-    startCommand: npm --prefix server run start
+    buildCommand: npm install && npm run prisma:generate --workspace=server && npm run build --workspace=server
+    startCommand: npm run start --workspace=server
     healthCheckPath: /api/v1/health
     autoDeploy: true
     envVars:

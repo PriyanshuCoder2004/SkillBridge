@@ -25,13 +25,15 @@ jobs:
         run: npm ci
 
       - name: Generate Prisma Client
-        run: npx --prefix server prisma generate
+        env:
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+        run: npm run prisma:generate --workspace=server
 
       - name: Build Backend API (TypeScript)
-        run: npm --prefix server run build
+        run: npm run build --workspace=server
 
       - name: Build Frontend SPA (TypeScript + Vite)
-        run: npm --prefix client run build
+        run: npm run build --workspace=client
 
       - name: Guard against committed .env secrets
         run: |
