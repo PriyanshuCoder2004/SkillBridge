@@ -3,7 +3,7 @@ services:
     name: skillbridge-api
     runtime: node
     plan: free
-    region: singapore
+    region: oregon
     buildCommand: npm ci --include=dev && npm run prisma:generate --workspace=server && npm run build --workspace=server
     startCommand: npm run start --workspace=server
     healthCheckPath: /api/v1/health
