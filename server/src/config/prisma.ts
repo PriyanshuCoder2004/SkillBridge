@@ -8,8 +8,8 @@ dns.setDefaultResultOrder('ipv4first');
 function buildOptimizedDatabaseUrl(rawUrl: string): string {
   try {
     const parsed = new URL(rawUrl);
-    if (parsed.hostname.includes('-pooler')) {
-      if (!parsed.searchParams.has('pgbouncer')) {
+    if (parsed.hostname.includes('-pooler') || parsed.hostname.includes('pooler.') || parsed.port === '6543') {
+      if (!parsed.searchParams.has('pgbouncer') && (parsed.hostname.includes('-pooler') || parsed.port === '6543')) {
         parsed.searchParams.set('pgbouncer', 'true');
       }
       if (!parsed.searchParams.has('pool_timeout')) {
@@ -40,6 +40,36 @@ export const prisma =
     },
     log: env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
   });
+
+function isTransientNeonError(err: any): boolean {
+  const code = err?.code;
+  const msg = typeof err?.message === 'string' ? err.message : '';
+  return (
+    code === 'P1001' ||
+    code === 'P1002' ||
+    code === 'P1017' ||
+    msg.includes('Server has closed the connection') ||
+    msg.includes("Can't reach database") ||
+    msg.includes('ECONNRESET') ||
+    msg.includes('ETIMEDOUT') ||
+    msg.includes('Connection terminated unexpectedly')
+  );
+}
+
+// Automatically wake Neon PostgreSQL and retry transient idle-socket drops once
+if (!global.__prisma) {
+  prisma.$use(async (params, next) => {
+    try {
+      return await next(params);
+    } catch (err) {
+      if (isTransientNeonError(err)) {
+        await new Promise((r) => setTimeout(r, 800));
+        return await next(params);
+      }
+      throw err;
+    }
+  });
+}
 
 if (env.NODE_ENV !== 'production') {
   global.__prisma = prisma;
