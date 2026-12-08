@@ -26,11 +26,16 @@ const envSchema = z.object({
   GEMINI_MODEL: z.string().default('gemini-3.5-flash'),
 });
 
-const parsed = envSchema.safeParse(process.env);
+function loadValidatedEnv(): z.infer<typeof envSchema> {
+  const parsed = envSchema.safeParse(process.env);
 
-if (!parsed.success) {
-  console.error('Invalid environment configuration:', parsed.error.format());
-  process.exit(1);
+  if (!parsed.success) {
+    console.error('Invalid environment configuration:', parsed.error.format());
+    process.exit(1);
+    throw new Error('Invalid environment configuration');
+  }
+
+  return parsed.data;
 }
 
-export const env = parsed.data;
+export const env = loadValidatedEnv();
