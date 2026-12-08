@@ -5,7 +5,7 @@
   "rewrites": [
     {
       "source": "/api/v1/:path*",
-      "destination": "https://skillbridge-api-12x3.onrender.com/api/v1/:path*"
+      "destination": "https://skillbridge-api-x96l.onrender.com/api/v1/:path*"
     },
     {
       "source": "/(.*)",
